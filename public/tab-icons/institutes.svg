@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="instCap" x1="6" y1="4" x2="42" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#4338CA"/>
+    </linearGradient>
+    <linearGradient id="instTassel" x1="32" y1="12" x2="42" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <!-- Book 3 (Bottom - Coral Red) -->
+  <rect x="8" y="34" width="32" height="7" rx="2" fill="#F43F5E"/>
+  <rect x="12" y="36" width="26" height="3" rx="1" fill="#FEF2F2"/>
+  <!-- Book 2 (Middle - Emerald Mint) -->
+  <rect x="10" y="27" width="30" height="7" rx="2" fill="#10B981"/>
+  <rect x="14" y="29" width="24" height="3" rx="1" fill="#ECFDF5"/>
+  <!-- Book 1 (Top - Saffron Yellow) -->
+  <rect x="12" y="20" width="28" height="7" rx="2" fill="#F59E0B"/>
+  <rect x="16" y="22" width="22" height="3" rx="1" fill="#FFFBEB"/>
+
+  <!-- Mortarboard Cap Skull Dome -->
+  <ellipse cx="24" cy="15" rx="8" ry="4" fill="#312E81"/>
+  <!-- Mortarboard Diamond Flat Top -->
+  <polygon points="24,4 42,12 24,20 6,12" fill="url(#instCap)"/>
+  <!-- Mortarboard Center Button -->
+  <circle cx="24" cy="12" r="2" fill="#FDE047"/>
+  <!-- Tassel Ribbon & Brush -->
+  <path d="M24 12 Q34 13 36 20" stroke="url(#instTassel)" stroke-width="2" stroke-linecap="round" fill="none"/>
+  <rect x="34" y="20" width="4" height="6" rx="1.5" fill="url(#instTassel)"/>
+  <!-- Sparkle Star of Wisdom -->
+  <path d="M6 6 L7 8 L9 9 L7 10 L6 12 L5 10 L3 9 L5 8 Z" fill="#FBBF24"/>
+</svg>

@@ -2,8 +2,10 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { Mail, ArrowRight, Loader2, CheckCircle2 } from "lucide-react";
+import { useToast } from "../../context/ToastContext";
 
 export default function ForgotPassword() {
+  const { showToast } = useToast();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -14,17 +16,20 @@ export default function ForgotPassword() {
     setError(null);
     setLoading(true);
 
+    const cleanEmail = email.trim().toLowerCase();
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-      email,
+      cleanEmail,
       {
-        redirectTo: `${window.location.origin}/update-password`,
+        redirectTo: `${window.location.origin}/reset-password`,
       }
     );
 
     if (resetError) {
       setError(resetError.message);
+      showToast(resetError.message, "error");
     } else {
       setSuccess(true);
+      showToast("Reset link sent! Please check your email inbox.", "success");
     }
     setLoading(false);
   };

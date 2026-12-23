@@ -1,0 +1,82 @@
+# ==============================================================================
+# BACHELORBASE PRODUCTION & STAGING .HTACCESS CONFIGURATION
+# Features: SPA Routing, GZIP Compression, Cache Headers, Security Lockdown,
+#           Modular HTTP Basic Auth (Password Protection Toggle)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. MODULAR PASSWORD PROTECTION (HTTP Basic Auth)
+# ------------------------------------------------------------------------------
+# TO ENABLE PASSWORD PROTECTION:
+#   1. Create a .htpasswd file in your Hostinger root (or via Hostinger "Password Protect Directories")
+#   2. Uncomment (remove the '#' from) the 4 lines below
+#   3. Update AuthUserFile with your exact server path (e.g. /home/u123456789/public_html/.htpasswd)
+#
+# TO DISABLE PASSWORD PROTECTION:
+#   Keep the lines below commented out with '#' (as they are right now)
+# ------------------------------------------------------------------------------
+# AuthType Basic
+# AuthName "BachelorBase Private Testing Area - Please Sign In"
+# AuthUserFile /home/YOUR_HOSTINGER_USERNAME/public_html/.htpasswd
+# Require valid-user
+
+# Never allow public browsers to download .htpasswd or sensitive config files
+<FilesMatch "^\.ht">
+  Require all denied
+</FilesMatch>
+
+# ------------------------------------------------------------------------------
+# 2. SPA ROUTING ENGINE (mod_rewrite)
+# ------------------------------------------------------------------------------
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Security: Block sensitive hidden files (.env, .git, etc.)
+  RewriteRule ^\.(?!well-known/) - [F]
+
+  # Serve existing physical files and directories directly
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Route all other SPA routes to index.html so React Router handles them
+  RewriteRule ^ index.html [QSA,L]
+</IfModule>
+
+# ------------------------------------------------------------------------------
+# 3. GZIP / DEFLATE COMPRESSION (mod_deflate)
+# ------------------------------------------------------------------------------
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/json application/xml image/svg+xml
+</IfModule>
+
+# ------------------------------------------------------------------------------
+# 4. BROWSER CACHING FOR PRODUCTION ASSETS (mod_expires)
+# ------------------------------------------------------------------------------
+<IfModule mod_expires.c>
+  ExpiresActive On
+
+  # Images and static media
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/avif "access plus 1 month"
+  ExpiresByType image/svg+xml "access plus 1 month"
+
+  # Hashed CSS and JavaScript bundles (Cache-busted by Vite hashes)
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+
+  # HTML must revalidate so new deployments load immediately
+  ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
+
+# ------------------------------------------------------------------------------
+# 5. CORE SECURITY HEADERS
+# ------------------------------------------------------------------------------
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-XSS-Protection "1; mode=block"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   :root {
     /* LIGHT MODE */
@@ -14,6 +16,13 @@
     --error: #ef4444;
     --success: #10b981;
     --warning: #f59e0b;
+    --navbar-height: 64px;
+  }
+
+  @media (min-width: 1024px) {
+    :root {
+      --navbar-height: 70px;
+    }
   }
 
   .dark {

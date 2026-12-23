@@ -24,7 +24,9 @@ export default function Footer() {
             {/* Social Icons */}
             <div className="flex gap-3">
               <a
-                href="#"
+                href="https://instagram.com/bachelorbase"
+                target="_blank"
+                rel="noreferrer"
                 aria-label="Instagram"
                 className="w-9 h-9 rounded-full bg-mainBg border border-cardBorder flex items-center justify-center text-secondaryText hover:text-accentBlue hover:border-accentBlue transition-colors shadow-sm"
               >
@@ -45,7 +47,9 @@ export default function Footer() {
                 </svg>
               </a>
               <a
-                href="#"
+                href="https://wa.me/919313286974?text=Hi%20BachelorBase%20Team"
+                target="_blank"
+                rel="noreferrer"
                 aria-label="WhatsApp"
                 className="w-9 h-9 rounded-full bg-mainBg border border-cardBorder flex items-center justify-center text-secondaryText hover:text-emerald-500 hover:border-emerald-500 transition-colors shadow-sm"
               >
@@ -70,23 +74,23 @@ export default function Footer() {
             <ul className="space-y-3 text-sm font-medium text-secondaryText">
               <li>
                 <Link
-                  to="/accommodations"
+                  to="/?tab=pg"
                   className="hover:text-accentBlue transition-colors"
                 >
-                  Find PGs & Flats
+                  Find PGs & Hostels
                 </Link>
               </li>
               <li>
                 <Link
-                  to="/flatmates"
+                  to="/?tab=flat"
                   className="hover:text-accentBlue transition-colors"
                 >
-                  Find Flatmates
+                  Find Flats & Flatmates
                 </Link>
               </li>
               <li>
                 <Link
-                  to="/tiffins"
+                  to="/?tab=tiffin"
                   className="hover:text-accentBlue transition-colors"
                 >
                   Tiffin Services
@@ -94,15 +98,15 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  to="/accommodations"
+                  to="/?tab=offers"
                   className="hover:text-accentBlue transition-colors"
                 >
-                  Premium Listings
+                  Student Offers
                 </Link>
               </li>
               <li>
                 <Link
-                  to="/accommodations"
+                  to="/location-search"
                   className="hover:text-accentBlue transition-colors"
                 >
                   Near Campus Map
@@ -135,23 +139,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  to="/careers"
-                  className="hover:text-accentBlue transition-colors"
-                >
-                  Careers
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/blog"
-                  className="hover:text-accentBlue transition-colors"
-                >
-                  Our Blog
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/partner"
+                  to="/list-property"
                   className="hover:text-accentBlue transition-colors"
                 >
                   List Your Property
@@ -192,14 +180,6 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  to="/refund"
-                  className="hover:text-accentBlue transition-colors"
-                >
-                  Refund Policy
-                </Link>
-              </li>
-              <li>
-                <Link
                   to="/sitemap"
                   className="hover:text-accentBlue transition-colors"
                 >
@@ -225,10 +205,10 @@ export default function Footer() {
               </li>
               <li>
                 <a
-                  href="tel:+919876543210"
+                  href="tel:+919313286974"
                   className="hover:text-accentBlue transition-colors"
                 >
-                  +91 98765 43210
+                  +91 93132 86974
                 </a>
               </li>
               <li className="pt-1 text-xs text-tertiaryText leading-relaxed">

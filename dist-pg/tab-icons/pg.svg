@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="pgBg" x1="8" y1="4" x2="40" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="pgRoof" x1="6" y1="4" x2="42" y2="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+  </defs>
+  <!-- Main Building Body -->
+  <rect x="8" y="10" width="32" height="34" rx="4" fill="url(#pgBg)"/>
+  <!-- Roof Top Trim -->
+  <rect x="6" y="7" width="36" height="5" rx="2.5" fill="url(#pgRoof)"/>
+  <!-- Terrace Deco -->
+  <rect x="14" y="3" width="6" height="4" rx="1.5" fill="#93C5FD"/>
+  <rect x="28" y="4" width="4" height="3" rx="1" fill="#FDE047"/>
+  <!-- Windows - Glowing warm yellow & cyan -->
+  <rect x="12" y="15" width="6" height="6" rx="1.5" fill="#FEF08A"/>
+  <rect x="21" y="15" width="6" height="6" rx="1.5" fill="#FEF08A"/>
+  <rect x="30" y="15" width="6" height="6" rx="1.5" fill="#E0F2FE"/>
+  <rect x="12" y="24" width="6" height="6" rx="1.5" fill="#E0F2FE"/>
+  <rect x="21" y="24" width="6" height="6" rx="1.5" fill="#FEF08A"/>
+  <rect x="30" y="24" width="6" height="6" rx="1.5" fill="#FEF08A"/>
+  <!-- Balcony Accent Line -->
+  <rect x="10" y="32" width="10" height="2" rx="1" fill="#93C5FD"/>
+  <!-- Entrance Glass Door -->
+  <path d="M20 34 H28 V44 H20 Z" fill="#F8FAFC" opacity="0.95"/>
+  <path d="M24 34 V44" stroke="#CBD5E1" stroke-width="1.5"/>
+  <circle cx="22" cy="39" r="0.8" fill="#F59E0B"/>
+  <circle cx="26" cy="39" r="0.8" fill="#F59E0B"/>
+  <!-- Funky Green Plant at Door -->
+  <circle cx="34" cy="39" r="3" fill="#10B981"/>
+  <rect x="33" y="40" width="2" height="4" rx="0.5" fill="#D97706"/>
+</svg>

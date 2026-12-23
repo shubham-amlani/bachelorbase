@@ -1,5 +1,6 @@
-export default function Events(){
-    return (<>
-    Events Page
-    </>)
+import React from "react";
+import { Navigate } from "react-router-dom";
+
+export default function Events() {
+  return <Navigate to="/explore" replace />;
 }

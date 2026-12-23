@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   Mail,
   Lock,
@@ -7,7 +7,6 @@ import {
   Phone,
   ArrowRight,
   Loader2,
-  Info,
   Eye,
   EyeOff,
   ShieldCheck,
@@ -15,9 +14,12 @@ import {
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { GoogleLogin } from "@react-oauth/google";
+import { useToast } from "../../context/ToastContext";
 
 export default function Register() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { showToast } = useToast();
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -26,7 +28,7 @@ export default function Register() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [toast, setToast] = useState(null);
+  const [isSuccess, setIsSuccess] = useState(false);
   const [isDark, setIsDark] = useState(false);
 
   // Sync Google Button theme with Tailwind Dark Mode
@@ -43,47 +45,208 @@ export default function Register() {
     return () => observer.disconnect();
   }, []);
 
-  const showToast = (msg, type = "error") => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3500);
+  const getReturnToUrl = () => {
+    const searchParams = new URLSearchParams(location.search);
+    const redirectTo = searchParams.get("redirect");
+    const stateReturn = location.state?.returnTo || location.state?.from;
+    const sessionReturn = sessionStorage.getItem("returnTo");
+
+    sessionStorage.removeItem("returnTo");
+
+    const hasActionableIntent = (url) => {
+      if (!url || typeof url !== "string") return false;
+      const lower = url.toLowerCase();
+      return (
+        lower.includes("inquiry") ||
+        lower.includes("favorite") ||
+        lower.includes("action=") ||
+        lower.includes("contact") ||
+        lower.includes("book") ||
+        lower.includes("/accommodations/view/") ||
+        lower.includes("/tiffins/view/") ||
+        lower.includes("/institutes/view/") ||
+        lower.includes("/offers/view/") ||
+        lower.includes("/events/view/") ||
+        lower.includes("?id=") ||
+        lower.includes("&id=")
+      );
+    };
+
+    let destination = redirectTo || stateReturn || sessionReturn || "/";
+
+    if (
+      !destination ||
+      destination === "/" ||
+      destination === "/login" ||
+      destination === "/register" ||
+      destination === "/profile" ||
+      destination === "/profile/" ||
+      (destination.startsWith("/profile") && !hasActionableIntent(destination))
+    ) {
+      return "/";
+    }
+
+    return destination;
   };
+
+  // Check if user is already logged in, redirect to destination
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        const returnTo = getReturnToUrl();
+        navigate(returnTo, { replace: true });
+      }
+    });
+  }, [location, navigate]);
 
   const handleRegister = async (e) => {
     e.preventDefault();
     setLoading(true);
 
-    let formattedPhone = formData.phone;
+    const cleanName = (formData.fullName || "").trim();
+    const cleanEmail = (formData.email || "").trim().toLowerCase();
+    const cleanPhone = (formData.phone || "").replace(/\D/g, "").slice(-10);
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
-    const { data, error } = await supabase.auth.signUp({
-      email: formData.email,
-      password: formData.password,
-      options: {
-        data: {
-          full_name: formData.fullName,
-          phone_number: formattedPhone,
-        },
-      },
-    });
-
-    if (data?.user) {
-      await supabase
-        .from("users")
-        .update({ is_phone_verified: true })
-        .eq("id", data.user.id);
+    // 1. Validation checks
+    if (!cleanName || cleanName.length < 2) {
+      setLoading(false);
+      showToast("Please enter your full name (at least 2 characters).", "error");
+      return;
     }
 
-    setLoading(false);
+    if (!cleanEmail || !emailRegex.test(cleanEmail)) {
+      setLoading(false);
+      showToast("Please enter a valid email address.", "error");
+      return;
+    }
 
-    if (error) {
-      showToast(error.message, "error");
-    } else {
+    if (cleanPhone.length !== 10) {
+      setLoading(false);
+      showToast("Please enter a valid 10-digit phone number.", "error");
+      return;
+    }
+
+    if (!formData.password || formData.password.length < 8) {
+      setLoading(false);
+      showToast("Password must be at least 8 characters long.", "error");
+      return;
+    }
+
+    try {
+      // 2. Check if email is already registered in public.users
+      const { data: existingEmailUser } = await supabase
+        .from("users")
+        .select("id, email")
+        .ilike("email", cleanEmail)
+        .limit(1)
+        .maybeSingle();
+
+      if (existingEmailUser) {
+        setLoading(false);
+        showToast(
+          "An account with this email already exists. Please log in or use Google Login if you registered with Google.",
+          "error"
+        );
+        return;
+      }
+
+      // 3. Check if phone number is already registered in public.users
+      const { data: existingPhoneUser } = await supabase
+        .from("users")
+        .select("id, phone_number")
+        .or(`phone_number.eq.${cleanPhone},phone_number.ilike.%${cleanPhone}%`)
+        .limit(1)
+        .maybeSingle();
+
+      if (existingPhoneUser) {
+        setLoading(false);
+        showToast(
+          "This phone number is already registered with another account. Please log in or use a different number.",
+          "error"
+        );
+        return;
+      }
+
+      // 4. Proceed with Supabase Auth sign up with dynamic emailRedirectTo
+      const redirectUrl = `${window.location.origin}/login?verified=true`;
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: formData.password,
+        options: {
+          emailRedirectTo: redirectUrl,
+          data: {
+            full_name: cleanName,
+            phone_number: cleanPhone,
+          },
+        },
+      });
+
+      if (error) {
+        const msg = (error.message || "").toLowerCase();
+        if (msg.includes("already registered") || msg.includes("already exists")) {
+          setLoading(false);
+          showToast(
+            "An account with this email already exists. Please log in or use 'Forgot password?'.",
+            "error"
+          );
+          return;
+        }
+        if (msg.includes("password should be at least")) {
+          setLoading(false);
+          showToast("Password must be at least 8 characters long.", "error");
+          return;
+        }
+        throw error;
+      }
+
+      // 5. Supabase email obfuscation check:
+      // When email confirmation is enabled in Supabase, duplicate signups return user with identities: []
+      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setLoading(false);
+        showToast(
+          "An account with this email already exists. Please log in or use Google Login.",
+          "error"
+        );
+        return;
+      }
+
+      // 6. Explicitly upsert public.users to guarantee the database record exists immediately
+      if (data?.user) {
+        await supabase
+          .from("users")
+          .upsert(
+            {
+              id: data.user.id,
+              email: cleanEmail,
+              full_name: cleanName,
+              phone_number: cleanPhone,
+              is_email_verified: false,
+              is_phone_verified: true,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "id" }
+          );
+      }
+
+      setIsSuccess(true);
       showToast(
-        "Account created! Check your email to verify your account.",
+        "Account created! A verification link has been sent to your email. Please verify before signing in.",
         "success"
       );
       setTimeout(() => {
-        navigate(`/login`);
-      }, 3000);
+        const searchParams = new URLSearchParams(location.search);
+        const redirectParam = searchParams.get("redirect");
+        navigate(`/login?check_email=true${redirectParam ? `&redirect=${encodeURIComponent(redirectParam)}` : ""}`);
+      }, 1500);
+    } catch (err) {
+      let errorMsg = err?.message;
+      if (!errorMsg || errorMsg === "{}" || typeof errorMsg !== "string") {
+        errorMsg = "Unable to create account. Please check your details and try again.";
+      }
+      showToast(errorMsg, "error");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -99,27 +262,38 @@ export default function Register() {
     if (error) {
       showToast(error.message, "error");
     } else {
-      showToast("Account securely connected via Google!", "success");
-      setTimeout(() => navigate(`/login`), 2000);
+      if (data?.user) {
+        const gEmail = (data.user.email || "").trim().toLowerCase();
+        const gName =
+          data.user.user_metadata?.full_name ||
+          data.user.user_metadata?.name ||
+          formData.fullName.trim() ||
+          gEmail.split("@")[0];
+
+        // Google authentication guarantees verified email
+        await supabase
+          .from("users")
+          .upsert(
+            {
+              id: data.user.id,
+              email: gEmail,
+              full_name: gName,
+              is_email_verified: true,
+              is_verified: true,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "id" }
+          );
+      }
+      setIsSuccess(true);
+      showToast("Account connected via Google! Welcome to BachelorBase.", "success");
+      const returnTo = getReturnToUrl();
+      setTimeout(() => navigate(returnTo, { replace: true }), 300);
     }
   };
 
   return (
     <div className="w-full min-h-screen flex bg-mainBg font-sans relative selection:bg-[#5B4EE4] selection:text-white">
-      {toast && (
-        <div
-          className={`fixed bottom-10 left-1/2 -translate-x-1/2 z-[500] border shadow-2xl px-6 py-3.5 rounded-full flex items-center gap-2.5 max-w-[90vw] whitespace-nowrap overflow-hidden text-ellipsis animate-in slide-in-from-bottom-8 zoom-in-95 duration-300 ease-out ${
-            toast.type === "error"
-              ? "bg-red-50 text-red-600 border-red-200"
-              : "bg-emerald-50 border-emerald-200 text-emerald-600"
-          }`}
-        >
-          <Info size={18} className="shrink-0" />
-          <span className="text-sm font-black tracking-wide truncate">
-            {toast.msg}
-          </span>
-        </div>
-      )}
 
       {/* LEFT COLUMN: Premium Form */}
       <div className="w-full lg:w-[55%] xl:w-1/2 flex flex-col items-center justify-center p-6 sm:p-12 relative overflow-y-auto">
@@ -229,9 +403,24 @@ export default function Register() {
             </div>
 
             <div className="flex flex-col gap-1.5 mt-1">
-              <label className="text-[11px] font-black text-secondaryText uppercase tracking-widest ml-1">
-                Create a Password
-              </label>
+              <div className="flex items-center justify-between ml-1">
+                <label className="text-[11px] font-black text-secondaryText uppercase tracking-widest">
+                  Create a Password
+                </label>
+                {formData.password.length > 0 && (
+                  <span
+                    className={`text-[10px] font-bold transition-colors ${
+                      formData.password.length >= 8
+                        ? "text-emerald-500"
+                        : "text-amber-500"
+                    }`}
+                  >
+                    {formData.password.length >= 8
+                      ? "✓ At least 8 characters"
+                      : `${formData.password.length}/8 characters`}
+                  </span>
+                )}
+              </div>
               <div className="group flex items-center bg-surface border border-cardBorder rounded-2xl px-4 py-3.5 focus-within:border-[#5B4EE4] focus-within:ring-4 focus-within:ring-[#5B4EE4]/10 transition-all shadow-sm">
                 <Lock
                   size={18}
@@ -240,7 +429,8 @@ export default function Register() {
                 <input
                   type={showPassword ? "text" : "password"}
                   required
-                  placeholder="••••••••"
+                  minLength={8}
+                  placeholder="At least 8 characters"
                   value={formData.password}
                   onChange={(e) =>
                     setFormData({ ...formData, password: e.target.value })
@@ -250,29 +440,41 @@ export default function Register() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="ml-2 text-tertiaryText hover:text-primaryText transition-colors focus:outline-none"
+                  className="ml-2 text-tertiaryText hover:text-primaryText transition-colors focus:outline-none cursor-pointer"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+              <p className="text-[11px] text-tertiaryText ml-1 font-medium">
+                Must be at least 8 characters long.
+              </p>
             </div>
 
             <button
               type="submit"
-              disabled={loading}
-              className="group relative mt-4 w-full bg-gradient-to-r from-[#5B4EE4] to-[#7E73ED] text-white font-black py-4 rounded-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-2 text-sm shadow-[0_8px_25px_-8px_rgba(91,78,228,0.5)] hover:shadow-[0_12px_30px_-8px_rgba(91,78,228,0.7)] disabled:opacity-70 overflow-hidden"
+              disabled={loading || isSuccess}
+              className={`group relative mt-4 w-full text-white font-black py-4 rounded-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-2 text-sm shadow-[0_8px_25px_-8px_rgba(91,78,228,0.5)] hover:shadow-[0_12px_30px_-8px_rgba(91,78,228,0.7)] disabled:opacity-85 overflow-hidden cursor-pointer ${
+                isSuccess
+                  ? "bg-gradient-to-r from-emerald-600 to-teal-500 shadow-emerald-500/30"
+                  : "bg-gradient-to-r from-[#5B4EE4] to-[#7E73ED]"
+              }`}
             >
               <div className="absolute inset-0 w-full h-full bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700 ease-in-out"></div>
-              {loading ? (
+              {isSuccess ? (
+                <>
+                  <CheckCircle2 size={18} className="animate-in zoom-in duration-200" />
+                  <span>Account Created!</span>
+                </>
+              ) : loading ? (
                 <Loader2 size={18} className="animate-spin" />
               ) : (
-                "Create Account"
-              )}
-              {!loading && (
-                <ArrowRight
-                  size={18}
-                  className="group-hover:translate-x-1 transition-transform"
-                />
+                <>
+                  <span>Create Account</span>
+                  <ArrowRight
+                    size={18}
+                    className="group-hover:translate-x-1 transition-transform"
+                  />
+                </>
               )}
             </button>
           </form>
@@ -280,7 +482,7 @@ export default function Register() {
           <p className="text-center text-sm font-medium text-secondaryText mt-8">
             Already have an account?{" "}
             <Link
-              to="/login"
+              to={`/login${location.search}`}
               className="font-black text-primaryText hover:text-[#5B4EE4] transition-colors"
             >
               Sign In

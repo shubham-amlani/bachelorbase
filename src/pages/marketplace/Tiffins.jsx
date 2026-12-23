@@ -1,6 +1,14 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
+import {
+  getSavedScroll,
+  recordScroll,
+  restoreScrollForRoute,
+  isEngineBusy,
+  lockScrollForPath,
+  startRouteTransition,
+} from "../../lib/scrollRestorationEngine";
 import {
   MapPin,
   Star,
@@ -13,8 +21,10 @@ import {
   Truck,
   Leaf,
   X,
+  UtensilsCrossed,
 } from "lucide-react";
 import PhoneVerificationModal from "../../components/auth/PhoneVerificationModal";
+import { TiffinCardSkeleton } from "../../components/global/Skeletons";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
@@ -91,18 +101,49 @@ export default function Tiffins() {
     diet: "all", // all, pure_veg, veg_nonveg_both
     jainRequired: false,
     delivery: "all", // all, free, available, pickup
+    mealPlan: "all", // all, lunch, dinner, both, breakfast
   });
 
   const showToast = (msg, type = "success", action = null) => {
-    setToast({ msg, type, action });
-    setTimeout(() => setToast(null), 3500);
+    if (typeof window !== "undefined" && window.showToast) {
+      window.showToast(msg, type, action);
+    } else {
+      setToast({ msg, type, action });
+      setTimeout(() => setToast(null), 3500);
+    }
   };
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const currentPath = location.pathname + location.search;
+    const savedY = getSavedScroll(currentPath);
+    if (typeof savedY === "number" && savedY > 0) {
+      restoreScrollForRoute(currentPath, savedY);
+    } else {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
     fetchAllTiffins();
     fetchUserFavorites();
-  }, []);
+  }, [location.pathname, location.search]);
+
+  useLayoutEffect(() => {
+    const currentPath = location.pathname + location.search;
+    const savedY = getSavedScroll(currentPath);
+    if (typeof savedY === "number" && savedY > 0) {
+      restoreScrollForRoute(currentPath, savedY);
+    }
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (isEngineBusy()) return;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      recordScroll(location.pathname + location.search, y);
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, [location.pathname, location.search]);
 
   const fetchAllTiffins = async () => {
     setLoading(true);
@@ -168,6 +209,24 @@ export default function Tiffins() {
     }
 
     actionCallback(session.user.id);
+  };
+
+  const handleTiffinClick = async (tiffinId) => {
+    const targetUrl = `/tiffins/view/${tiffinId}`;
+    const currentPath = location.pathname + location.search;
+    lockScrollForPath(currentPath);
+    startRouteTransition(currentPath);
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session?.user) {
+      sessionStorage.setItem("returnTo", targetUrl);
+      navigate(`/login?redirect=${encodeURIComponent(targetUrl)}`, {
+        state: { returnTo: targetUrl },
+      });
+      return;
+    }
+    navigate(targetUrl, { state: { from: currentPath } });
   };
 
   const handleFavoriteClick = async (e, tiffinId) => {
@@ -236,6 +295,29 @@ export default function Tiffins() {
 
       if (filters.jainRequired && !l.jain_available) return false;
 
+      if (filters.mealPlan !== "all") {
+        const hasMatchingDetailed =
+          Array.isArray(l.detailed_meal_plans) &&
+          l.detailed_meal_plans.some((p) => {
+            if (filters.mealPlan === "both") {
+              return (
+                p.meal_type === "both" ||
+                (l.detailed_meal_plans.some((x) => x.meal_type === "lunch") &&
+                  l.detailed_meal_plans.some((x) => x.meal_type === "dinner"))
+              );
+            }
+            return p.meal_type === filters.mealPlan;
+          });
+        const hasMatchingArray =
+          Array.isArray(l.meal_types_available) &&
+          (filters.mealPlan === "both"
+            ? l.meal_types_available.includes("lunch") &&
+              l.meal_types_available.includes("dinner")
+            : l.meal_types_available.includes(filters.mealPlan));
+
+        if (!hasMatchingDetailed && !hasMatchingArray) return false;
+      }
+
       if (filters.delivery !== "all") {
         if (
           filters.delivery === "free" &&
@@ -259,6 +341,7 @@ export default function Tiffins() {
       diet: "all",
       jainRequired: false,
       delivery: "all",
+      mealPlan: "all",
     });
   };
 
@@ -312,7 +395,10 @@ export default function Tiffins() {
       </div>
 
       {/* 2. STICKY SEARCH BAR + FILTERS */}
-      <div className="sticky top-[56px] md:top-[64px] z-40 bg-surface border-b border-cardBorder py-2.5 shadow-sm transition-all">
+      <div
+        style={{ top: "calc(var(--navbar-height, 64px) - 1px)" }}
+        className="sticky z-40 bg-surface/95 dark:bg-surface/95 backdrop-blur-xl border-b border-cardBorder py-2.5 shadow-sm transition-all"
+      >
         <div className="max-w-[1440px] mx-auto px-4 lg:px-8 flex items-center justify-center">
           <div className="flex items-center gap-2 w-full max-w-3xl">
             <div className="relative flex-grow">
@@ -378,7 +464,7 @@ export default function Tiffins() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
                 <div className="flex flex-col justify-center bg-mainBg border border-cardBorder p-4 rounded-xl">
                   <div className="flex justify-between items-center mb-3">
                     <label className="text-[10px] font-bold text-secondaryText uppercase tracking-wider">
@@ -403,6 +489,29 @@ export default function Tiffins() {
                       })
                     }
                     className="w-full accent-[#5B4EE4] h-2 bg-cardBorder rounded-lg appearance-none cursor-pointer mt-1"
+                  />
+                </div>
+
+                <div className="relative">
+                  <label className="block text-[10px] font-bold text-secondaryText uppercase tracking-widest mb-1.5 pl-1">
+                    Meal Timing / Plan
+                  </label>
+                  <select
+                    value={filters.mealPlan}
+                    onChange={(e) =>
+                      setFilters({ ...filters, mealPlan: e.target.value })
+                    }
+                    className="appearance-none w-full bg-mainBg border border-cardBorder rounded-xl pl-4 pr-10 py-3.5 text-xs font-bold text-primaryText outline-none focus:border-[#5B4EE4] shadow-sm transition-all cursor-pointer"
+                  >
+                    <option value="all">Any Meal Timing</option>
+                    <option value="lunch">Lunch Only</option>
+                    <option value="dinner">Dinner Only</option>
+                    <option value="both">Both (Lunch + Dinner)</option>
+                    <option value="breakfast">Breakfast</option>
+                  </select>
+                  <ChevronDown
+                    size={16}
+                    className="absolute right-4 top-[35px] text-tertiaryText pointer-events-none"
                   />
                 </div>
 
@@ -509,31 +618,9 @@ export default function Tiffins() {
       {/* 4. MAIN TIFFIN GRID */}
       <div className="max-w-[1440px] mx-auto px-3 sm:px-4 lg:px-8 py-2 w-full flex-grow">
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 w-full">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 w-full animate-in fade-in duration-300">
             {[...Array(8)].map((_, i) => (
-              <div
-                key={i}
-                className="bg-surface rounded-2xl border border-cardBorder shadow-sm flex flex-col overflow-hidden w-full h-[360px] animate-pulse"
-              >
-                <div className="h-48 w-full bg-black/5 dark:bg-white/5"></div>
-                <div className="p-4 sm:p-5 flex flex-col flex-grow gap-3">
-                  <div className="flex justify-between items-start gap-2">
-                    <div className="h-5 w-2/3 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                    <div className="h-5 w-10 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                  </div>
-                  <div className="h-4 w-1/2 bg-black/5 dark:bg-white/5 rounded-md mt-1"></div>
-                  <div className="flex gap-2 mt-2">
-                    <div className="h-6 w-16 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                    <div className="h-6 w-16 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                  </div>
-                  <div className="mt-auto pt-4 border-t border-cardBorder flex items-center justify-between">
-                    <div className="flex flex-col gap-1.5 w-full">
-                      <div className="h-3 w-16 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                      <div className="h-5 w-24 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <TiffinCardSkeleton key={i} />
             ))}
           </div>
         ) : filteredListings.length === 0 ? (
@@ -561,7 +648,7 @@ export default function Tiffins() {
               const primaryMedia =
                 listing.tiffin_media?.find((m) => m.is_primary) ||
                 listing.tiffin_media?.[0];
-              const coverImg = primaryMedia
+              const coverImg = primaryMedia?.url
                 ? primaryMedia.url.startsWith("http")
                   ? primaryMedia.url
                   : `${API_BASE}${primaryMedia.url}`
@@ -573,7 +660,7 @@ export default function Tiffins() {
               return (
                 <div
                   key={listing.id}
-                  onClick={() => navigate(`/tiffins/view/${listing.id}`)}
+                  onClick={() => handleTiffinClick(listing.id)}
                   className="bg-surface rounded-2xl border border-cardBorder shadow-sm flex flex-col group overflow-hidden hover:shadow-xl hover:border-[#5B4EE4]/50 transition-all duration-300 cursor-pointer relative"
                 >
                   <div className="relative h-48 w-full bg-mainBg overflow-hidden block shrink-0">
@@ -586,10 +673,11 @@ export default function Tiffins() {
 
                     <button
                       onClick={(e) => handleFavoriteClick(e, listing.id)}
-                      className="absolute top-3 left-3 bg-black/40 backdrop-blur-md hover:bg-black/60 p-2 rounded-full transition-colors border border-white/20 shadow-sm z-20 group/btn"
+                      className="absolute top-3 left-3 bg-black/50 backdrop-blur-md hover:bg-black/75 p-2.5 rounded-full transition-all border border-white/30 shadow-md z-20 group/btn hover:scale-110 active:scale-95 cursor-pointer"
+                      title="Save to favorites"
                     >
                       <Heart
-                        size={16}
+                        size={18}
                         className={`transition-transform duration-300 ease-out ${
                           isAnimating ? "scale-[1.7]" : "scale-100"
                         } ${
@@ -638,13 +726,50 @@ export default function Tiffins() {
                           listing.delivery_charges
                         )}
                       </div>
+
+                      {/* Detailed Meal Plans summary pills */}
+                      {Array.isArray(listing.detailed_meal_plans) && listing.detailed_meal_plans.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          {listing.detailed_meal_plans.slice(0, 3).map((plan, pIdx) => {
+                            const isLunch = plan.meal_type === "lunch";
+                            const isDinner = plan.meal_type === "dinner";
+                            const isBoth = plan.meal_type === "both";
+                            return (
+                              <span
+                                key={plan.id || pIdx}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors ${
+                                  isBoth
+                                    ? "bg-[#5B4EE4]/10 text-[#5B4EE4] border-[#5B4EE4]/25"
+                                    : isLunch
+                                    ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25"
+                                    : isDinner
+                                    ? "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/25"
+                                    : "bg-surface text-secondaryText border-cardBorder"
+                                }`}
+                              >
+                                <span>{plan.plan_name || plan.meal_type}</span>
+                                {plan.price_per_meal ? (
+                                  <span className="font-black text-primaryText">₹{plan.price_per_meal}</span>
+                                ) : plan.price_monthly ? (
+                                  <span className="font-black text-primaryText">₹{plan.price_monthly}/mo</span>
+                                ) : null}
+                              </span>
+                            );
+                          })}
+                          {listing.detailed_meal_plans.length > 3 && (
+                            <span className="text-[10px] font-bold text-tertiaryText">
+                              +{listing.detailed_meal_plans.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-auto pt-4 border-t border-cardBorder flex items-center justify-between">
                       <div className="flex flex-col">
                         <span className="text-[9px] font-bold text-tertiaryText uppercase tracking-widest">
                           {listing.price_monthly_min
-                            ? "Monthly Rent From"
+                            ? "Monthly Plans From"
                             : "Price Per Meal"}
                         </span>
                         <div className="flex items-end gap-1.5 mt-0.5">

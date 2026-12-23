@@ -130,7 +130,7 @@ export default function Contact() {
     const message = encodeURIComponent(
       "Hi BachelorBase Team, I need some help."
     );
-    window.open(`https://wa.me/919876543210?text=${message}`, "_blank");
+    window.open(`https://wa.me/919313286974?text=${message}`, "_blank");
   };
 
   const openInstagram = () => {

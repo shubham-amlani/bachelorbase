@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "dev:pg": "vite --config vite.config.pg.js",
+    "build:pg": "vite build --config vite.config.pg.js",
+    "preview:pg": "vite preview --config vite.config.pg.js",
     "lint": "eslint .",
     "preview": "vite preview"
   },

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="offBg" x1="6" y1="8" x2="38" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="50%" stop-color="#9333EA"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="offGold" x1="24" y1="18" x2="44" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <!-- Slanted Discount Tag -->
+  <g transform="rotate(-15 22 22)">
+    <!-- Tag Body with Pointed Top -->
+    <path d="M8 8 L18 8 L32 22 C33.5 23.5 33.5 26 32 27.5 L23.5 36 C22 37.5 19.5 37.5 18 36 L4 22 L4 12 C4 9.8 5.8 8 8 8 Z" fill="url(#offBg)"/>
+    <!-- Tag Eyelet / Hole -->
+    <circle cx="11" cy="15" r="2.8" fill="#FFFFFF"/>
+    <!-- String Ring -->
+    <path d="M11 12 C11 7 15 4 19 4" stroke="#FDE047" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <!-- Big % Symbol inside Tag -->
+    <text x="14" y="29" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="13" fill="#FFFFFF">%</text>
+  </g>
+
+  <!-- Golden Discount Star Coin Badge -->
+  <circle cx="34" cy="31" r="9" fill="url(#offGold)"/>
+  <circle cx="34" cy="31" r="7.5" stroke="#FFFFFF" stroke-width="1.2" fill="none" opacity="0.6"/>
+  <!-- Star in Coin -->
+  <polygon points="34,25 35.8,28.8 40,29.3 36.8,32.2 37.8,36.2 34,34 30.2,36.2 31.2,32.2 28,29.3 32.2,28.8" fill="#FFFFFF"/>
+  <!-- Sparkles -->
+  <path d="M38 10 L39 12.5 L41.5 13.5 L39 14.5 L38 17 L37 14.5 L34.5 13.5 L37 12.5 Z" fill="#FBBF24"/>
+  <path d="M8 36 L9 37.8 L11 38.5 L9 39.2 L8 41 L7 39.2 L5 38.5 L7 37.8 Z" fill="#F43F5E"/>
+</svg>

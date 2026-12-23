@@ -1,6 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect } from "react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
+import {
+  getSavedScroll,
+  recordScroll,
+  restoreScrollForRoute,
+  startRouteTransition,
+  isEngineBusy,
+} from "../../lib/scrollRestorationEngine";
+import { TiffinDetailSkeleton } from "../../components/global/Skeletons";
 import {
   MapPin,
   Star,
@@ -12,6 +20,7 @@ import {
   Heart,
   MessageCircle,
   Share2,
+  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -22,6 +31,11 @@ import {
   Edit3,
   Trash2,
   ImageIcon,
+  Sun,
+  Moon,
+  Coffee,
+  Sparkles,
+  UtensilsCrossed,
 } from "lucide-react";
 import PhoneVerificationModal from "../../components/auth/PhoneVerificationModal";
 
@@ -102,6 +116,7 @@ export default function ViewTiffin() {
   const [animatingHeart, setAnimatingHeart] = useState(false);
   const [toast, setToast] = useState(null);
   const [isConnecting, setIsConnecting] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState(null);
 
   // Review Architecture States
   const [reviews, setReviews] = useState([]);
@@ -119,15 +134,57 @@ export default function ViewTiffin() {
   };
   const [reviewForm, setReviewForm] = useState(defaultReviewForm);
 
-  const showToast = (msg, type = "success") => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3500);
+  const showToast = (msg, type = "success", action = null) => {
+    if (typeof window !== "undefined" && window.showToast) {
+      window.showToast(msg, type, action);
+    } else {
+      setToast({ msg, type });
+      setTimeout(() => setToast(null), 3500);
+    }
   };
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const currentPath = location.pathname + location.search;
+    const savedY = getSavedScroll(currentPath);
+    if (typeof savedY === "number" && savedY > 0) {
+      restoreScrollForRoute(currentPath, savedY);
+    } else {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
     fetchTiffinData();
-  }, [id]);
+  }, [id, location.pathname, location.search]);
+
+  useLayoutEffect(() => {
+    const currentPath = location.pathname + location.search;
+    const savedY = getSavedScroll(currentPath);
+    if (typeof savedY === "number" && savedY > 0) {
+      restoreScrollForRoute(currentPath, savedY);
+    }
+  }, [id, location.pathname, location.search]);
+
+  const handleGoBack = () => {
+    const currentPath = location.pathname + location.search;
+    startRouteTransition(currentPath);
+
+    const origin = location.state?.from;
+    if (origin && typeof origin === "string" && origin !== currentPath) {
+      navigate(origin, { state: { fromDetail: true } });
+    } else {
+      navigate("/?tab=tiffin", { state: { fromDetail: true } });
+    }
+  };
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (isEngineBusy()) return;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      recordScroll(location.pathname + location.search, y);
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, [location.pathname, location.search]);
 
   const fetchTiffinData = async () => {
     setLoading(true);
@@ -135,7 +192,15 @@ export default function ViewTiffin() {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      const currentUser = session?.user || null;
+
+      if (!session?.user) {
+        const returnUrl = location.pathname + location.search;
+        sessionStorage.setItem("returnTo", returnUrl);
+        navigate(`/login?redirect=${encodeURIComponent(returnUrl)}`, { replace: true });
+        return;
+      }
+
+      const currentUser = session.user;
       setUser(currentUser);
 
       // Fetch Core Tiffin Details
@@ -147,6 +212,16 @@ export default function ViewTiffin() {
 
       if (tiffinError) throw tiffinError;
       setTiffin(tiffinData);
+
+      if (
+        Array.isArray(tiffinData.detailed_meal_plans) &&
+        tiffinData.detailed_meal_plans.length > 0
+      ) {
+        const bothPlan = tiffinData.detailed_meal_plans.find(
+          (p) => p.meal_type === "both"
+        );
+        setSelectedPlan(bothPlan || tiffinData.detailed_meal_plans[0]);
+      }
 
       // Check Favorites
       if (currentUser) {
@@ -188,7 +263,7 @@ export default function ViewTiffin() {
       setReviews(publicReviews);
     } catch (err) {
       console.error(err);
-      navigate("/tiffins");
+      navigate("/?tab=tiffin");
     } finally {
       setLoading(false);
     }
@@ -247,7 +322,21 @@ export default function ViewTiffin() {
     });
   };
 
-  const handleWhatsAppConnect = () => {
+  const handleShare = () => {
+    if (navigator.share) {
+      navigator
+        .share({
+          title: tiffin?.provider_name || "Tiffin Service on BachelorBase",
+          url: window.location.href,
+        })
+        .catch(() => {});
+    } else {
+      navigator.clipboard.writeText(window.location.href);
+      showToast("Link copied to clipboard!", "success");
+    }
+  };
+
+  const handleWhatsAppConnect = (planOverride = null) => {
     requireVerifiedPhone(async (verifiedUser) => {
       setIsConnecting(true);
       try {
@@ -259,7 +348,20 @@ export default function ViewTiffin() {
         const userName = profile?.full_name || verifiedUser.email.split("@")[0];
         const userPhone = profile?.phone_number || "Not Provided";
 
-        const message = `Hi ${tiffin.provider_name}, I saw your tiffin service on BachelorBase and wanted to inquire about your meal plans.`;
+        const targetPlan = planOverride || selectedPlan;
+        let planDetail = "";
+        if (targetPlan) {
+          const pricePart = targetPlan.price_monthly
+            ? `₹${targetPlan.price_monthly}/month`
+            : targetPlan.price_per_meal
+            ? `₹${targetPlan.price_per_meal}/meal`
+            : "";
+          planDetail = ` regarding the "${targetPlan.plan_name}" plan${pricePart ? ` (${pricePart})` : ""}`;
+        } else {
+          planDetail = " regarding your meal plans";
+        }
+
+        const message = `Hi ${tiffin.provider_name}, I saw your tiffin service on BachelorBase and wanted to inquire${planDetail}.`;
 
         await supabase.from("whatsapp_leads").insert({
           listing_id: id,
@@ -356,6 +458,23 @@ export default function ViewTiffin() {
             .single();
           if (error) throw error;
           setMyReview(data);
+          try {
+            let sessionId = sessionStorage.getItem("bb_session_id");
+            if (!sessionId) {
+              sessionId = `anon_${Math.random().toString(36).substr(2, 9)}`;
+              sessionStorage.setItem("bb_session_id", sessionId);
+            }
+            await supabase.from("user_activity_logs").insert({
+              user_id: verifiedUser.id,
+              session_id: sessionId,
+              activity_type: "review_modified",
+              target_entity: "tiffin_services",
+              target_entity_id: id,
+              metadata: { overall, review_id: data?.id || myReview.id },
+            });
+          } catch (logErr) {
+            console.warn("Failed to log review modification:", logErr);
+          }
           showToast("Review updated successfully!", "success");
         } else {
           const { data, error } = await supabase
@@ -365,6 +484,23 @@ export default function ViewTiffin() {
             .single();
           if (error) throw error;
           setMyReview(data);
+          try {
+            let sessionId = sessionStorage.getItem("bb_session_id");
+            if (!sessionId) {
+              sessionId = `anon_${Math.random().toString(36).substr(2, 9)}`;
+              sessionStorage.setItem("bb_session_id", sessionId);
+            }
+            await supabase.from("user_activity_logs").insert({
+              user_id: verifiedUser.id,
+              session_id: sessionId,
+              activity_type: "review_submitted",
+              target_entity: "tiffin_services",
+              target_entity_id: id,
+              metadata: { overall, review_id: data?.id },
+            });
+          } catch (logErr) {
+            console.warn("Failed to log review submission:", logErr);
+          }
           showToast("Review submitted successfully!", "success");
         }
         setIsReviewOpen(false);
@@ -398,32 +534,36 @@ export default function ViewTiffin() {
   };
 
   // --- RENDERERS ---
-  if (loading) {
+  if (loading) return <TiffinDetailSkeleton />;
+
+  if (!tiffin) {
     return (
-      <div className="w-full min-h-screen bg-mainBg flex flex-col animate-in fade-in">
-        <div className="max-w-[1200px] w-full mx-auto px-4 py-6 flex flex-col gap-6 animate-pulse">
-          <div className="w-full h-[40vh] md:h-[60vh] bg-surface border border-cardBorder rounded-3xl"></div>
-          <div className="flex flex-col md:flex-row gap-8">
-            <div className="w-full md:w-2/3 flex flex-col gap-4">
-              <div className="h-10 w-3/4 bg-surface rounded-xl"></div>
-              <div className="h-6 w-1/2 bg-surface rounded-lg"></div>
-              <div className="h-32 w-full bg-surface rounded-2xl mt-4"></div>
-            </div>
-            <div className="w-full md:w-1/3 h-64 bg-surface rounded-3xl border border-cardBorder"></div>
-          </div>
-        </div>
+      <div className="w-full min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
+        <h2 className="text-xl font-bold text-primaryText mb-2">Tiffin Service Not Found</h2>
+        <p className="text-secondaryText text-sm mb-4">The tiffin service you are looking for may have been removed or is unavailable.</p>
+        <button
+          onClick={() => navigate("/?tab=tiffin")}
+          className="px-5 py-2.5 bg-accentBlue text-white font-semibold rounded-xl text-sm hover:opacity-90 transition"
+        >
+          Browse Tiffins
+        </button>
       </div>
     );
   }
 
-  if (!tiffin) return null;
-
   const media = tiffin.tiffin_media || [];
+  const validMediaUrls = media
+    .filter((m) => m?.url)
+    .map((m) =>
+      m.url.startsWith("/seed-media/")
+        ? m.url
+        : m.url.startsWith("http")
+        ? m.url
+        : `${API_BASE}${m.url}`
+    );
   const images =
-    media.length > 0
-      ? media.map((m) =>
-          m.url.startsWith("http") ? m.url : `${API_BASE}${m.url}`
-        )
+    validMediaUrls.length > 0
+      ? validMediaUrls
       : [
           "https://images.unsplash.com/photo-1543362906-acfc16c67564?auto=format&fit=crop&w=1200&q=80",
         ];
@@ -604,17 +744,25 @@ export default function ViewTiffin() {
       )}
 
       {/* TOP NAV (Mobile) */}
-      <div className="lg:hidden sticky top-0 z-40 bg-surface/90 backdrop-blur-md border-b border-cardBorder px-4 py-3 flex items-center justify-between shadow-sm">
+      <div className="lg:hidden sticky top-0 z-40 bg-surface/95 backdrop-blur-xl border-b border-cardBorder px-4 py-3 flex items-center justify-between shadow-sm">
         <button
-          onClick={() => navigate(-1)}
-          className="p-2 bg-mainBg border border-cardBorder rounded-full text-primaryText hover:bg-surface transition-colors"
+          onClick={handleGoBack}
+          className="flex items-center gap-1.5 px-4 py-2 bg-mainBg border border-cardBorder rounded-full text-sm font-black text-primaryText shadow-sm hover:text-[#5B4EE4] hover:border-[#5B4EE4]/50 transition-all active:scale-95 cursor-pointer"
         >
-          <ChevronLeft size={18} />
+          <ArrowLeft size={16} /> Back
         </button>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleShare}
+            className="p-2.5 bg-mainBg border border-cardBorder rounded-full text-primaryText hover:text-[#5B4EE4] hover:border-[#5B4EE4]/50 transition-all shadow-sm active:scale-95 cursor-pointer"
+            title="Share"
+          >
+            <Share2 size={16} />
+          </button>
           <button
             onClick={handleFavorite}
-            className="p-2 bg-mainBg border border-cardBorder rounded-full text-primaryText transition-colors"
+            className="p-2.5 bg-mainBg border border-cardBorder rounded-full text-primaryText hover:border-pink-500/50 transition-all shadow-sm active:scale-95 cursor-pointer"
+            title="Save to Favorites"
           >
             <Heart
               size={16}
@@ -630,37 +778,47 @@ export default function ViewTiffin() {
 
       <div className="max-w-[1200px] w-full mx-auto px-4 lg:px-8 mt-4 lg:mt-6">
         {/* BREADCRUMBS & DESKTOP NAV */}
-        <div className="hidden lg:flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2 text-xs font-bold text-secondaryText">
+        <div className="hidden lg:flex items-center justify-between mb-8">
+          <div className="flex items-center gap-3 text-xs font-bold text-secondaryText">
             <button
-              onClick={() => navigate(-1)}
-              className="flex items-center gap-1 hover:text-[#5B4EE4] transition-colors"
+              onClick={handleGoBack}
+              className="flex items-center gap-2 px-5 py-2.5 bg-surface border border-cardBorder rounded-2xl shadow-sm hover:shadow-md hover:border-[#5B4EE4] hover:text-[#5B4EE4] transition-all font-black text-sm text-primaryText active:scale-95 cursor-pointer"
             >
-              <ChevronLeft size={14} /> Back
+              <ArrowLeft size={18} /> Back to Search
             </button>
-            <span>•</span>
-            <span>Tiffins in {tiffin.city}</span>
+            <span className="text-cardBorder mx-1">|</span>
+            <span className="uppercase tracking-widest">
+              Tiffins in {tiffin.city}
+            </span>
             <span>/</span>
             <span className="text-primaryText truncate">{tiffin.locality}</span>
           </div>
-          <button
-            onClick={handleFavorite}
-            className={`flex items-center gap-2 px-4 py-2 bg-surface border rounded-xl text-xs font-bold transition-all shadow-sm ${
-              isFav
-                ? "border-pink-200 text-pink-500 bg-pink-50/50"
-                : "border-cardBorder hover:border-pink-500 hover:text-pink-500"
-            }`}
-          >
-            <Heart
-              size={14}
-              className={`transition-transform duration-300 ease-out ${
-                animatingHeart ? "scale-[1.7]" : "scale-100"
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleShare}
+              className="flex items-center gap-2 px-4 py-2.5 bg-surface border border-cardBorder rounded-xl text-xs font-bold hover:border-[#5B4EE4] hover:text-[#5B4EE4] transition-colors shadow-sm cursor-pointer"
+            >
+              <Share2 size={14} /> Share
+            </button>
+            <button
+              onClick={handleFavorite}
+              className={`flex items-center gap-2 px-4 py-2.5 bg-surface border rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer ${
+                isFav
+                  ? "border-pink-200 text-pink-500 bg-pink-50/50 dark:bg-pink-500/10"
+                  : "border-cardBorder hover:border-pink-500 hover:text-pink-500"
               }`}
-              fill={isFav ? "#ec4899" : "none"}
-              color={isFav ? "#ec4899" : "currentColor"}
-            />
-            {isFav ? "Saved to Favorites" : "Save Service"}
-          </button>
+            >
+              <Heart
+                size={14}
+                className={`transition-transform duration-300 ease-out ${
+                  animatingHeart ? "scale-[1.7]" : "scale-100"
+                }`}
+                fill={isFav ? "#ec4899" : "none"}
+                color={isFav ? "#ec4899" : "currentColor"}
+              />
+              {isFav ? "Saved" : "Save"}
+            </button>
+          </div>
         </div>
 
         {/* Dynamic Image Gallery */}
@@ -823,12 +981,21 @@ export default function ViewTiffin() {
             {/* ==================================================== */}
             <div className="lg:hidden mt-2 bg-surface border border-cardBorder rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col gap-5">
               <div className="flex flex-col gap-1 border-b border-cardBorder pb-5">
-                <span className="text-[10px] font-black text-[#5B4EE4] uppercase tracking-widest">
-                  Subscription Plans
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black text-[#5B4EE4] uppercase tracking-widest">
+                    {selectedPlan ? `Plan: ${selectedPlan.plan_name}` : "Subscription Plans"}
+                  </span>
+                  {selectedPlan && (
+                    <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full uppercase">
+                      Active Choice
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-end gap-2 mt-2 flex-wrap">
                   <span className="text-2xl sm:text-3xl font-black text-primaryText leading-none">
-                    {tiffin.price_monthly_min
+                    {selectedPlan?.price_monthly
+                      ? formatCurrency(selectedPlan.price_monthly)
+                      : tiffin.price_monthly_min
                       ? formatRent(
                           tiffin.price_monthly_min,
                           tiffin.price_monthly_max
@@ -839,17 +1006,39 @@ export default function ViewTiffin() {
                     / month
                   </span>
                 </div>
-                {tiffin.price_per_meal_min && (
+                {(selectedPlan?.price_per_meal || tiffin.price_per_meal_min) && (
                   <p className="text-sm font-bold text-secondaryText mt-2">
                     Or pay{" "}
                     <span className="text-primaryText">
-                      {formatRent(
-                        tiffin.price_per_meal_min,
-                        tiffin.price_per_meal_max
-                      )}
+                      {selectedPlan?.price_per_meal
+                        ? formatCurrency(selectedPlan.price_per_meal)
+                        : formatRent(
+                            tiffin.price_per_meal_min,
+                            tiffin.price_per_meal_max
+                          )}
                     </span>{" "}
                     per meal.
                   </p>
+                )}
+
+                {/* Mobile Quick Plan Switcher Chips */}
+                {Array.isArray(tiffin.detailed_meal_plans) && tiffin.detailed_meal_plans.length > 1 && (
+                  <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-cardBorder">
+                    {tiffin.detailed_meal_plans.map((p, i) => (
+                      <button
+                        key={p.id || i}
+                        type="button"
+                        onClick={() => setSelectedPlan(p)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          selectedPlan?.id === p.id
+                            ? "bg-[#5B4EE4] text-white shadow-xs"
+                            : "bg-mainBg text-secondaryText hover:text-primaryText border border-cardBorder"
+                        }`}
+                      >
+                        {p.plan_name || (p.meal_type === "lunch" ? "Lunch" : p.meal_type === "dinner" ? "Dinner" : "Plan")}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
 
@@ -884,6 +1073,147 @@ export default function ViewTiffin() {
             </div>
 
             <hr className="lg:hidden border-cardBorder" />
+
+            {/* ==================================================== */}
+            {/* DETAILED MEAL PLANS MENU (Desktop & Mobile)          */}
+            {/* ==================================================== */}
+            {Array.isArray(tiffin.detailed_meal_plans) && tiffin.detailed_meal_plans.length > 0 && (
+              <div className="flex flex-col gap-5 pt-2">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1">
+                  <div>
+                    <h2 className="text-2xl font-black text-primaryText tracking-tight flex items-center gap-2">
+                      <UtensilsCrossed size={22} className="text-[#5B4EE4]" /> Meal Plans & Detailed Pricing
+                    </h2>
+                    <p className="text-xs font-medium text-secondaryText mt-1">
+                      Choose between individual meal options (Lunch Only, Dinner Only) or combo daily subscriptions.
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-extrabold text-tertiaryText uppercase tracking-widest hidden sm:block">
+                    {tiffin.detailed_meal_plans.length} Option{tiffin.detailed_meal_plans.length > 1 ? "s" : ""} Available
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {tiffin.detailed_meal_plans.map((plan, idx) => {
+                    const isLunch = plan.meal_type === "lunch";
+                    const isDinner = plan.meal_type === "dinner";
+                    const isBoth = plan.meal_type === "both";
+                    const isBreakfast = plan.meal_type === "breakfast";
+                    const isSelected = selectedPlan?.id === plan.id;
+
+                    return (
+                      <div
+                        key={plan.id || idx}
+                        onClick={() => setSelectedPlan(plan)}
+                        className={`relative rounded-3xl p-5 sm:p-6 border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-4 ${
+                          isSelected
+                            ? "bg-surface border-[#5B4EE4] shadow-lg ring-2 ring-[#5B4EE4]/20"
+                            : "bg-surface border-cardBorder hover:border-[#5B4EE4]/50 hover:shadow-md"
+                        }`}
+                      >
+                        {/* Top: Icon, Name & Type Badge */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div
+                              className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
+                                isLunch
+                                  ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                  : isDinner
+                                  ? "bg-indigo-500/10 text-indigo-600 border-indigo-500/20"
+                                  : isBoth
+                                  ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                  : isBreakfast
+                                  ? "bg-sky-500/10 text-sky-600 border-sky-500/20"
+                                  : "bg-[#5B4EE4]/10 text-[#5B4EE4] border-[#5B4EE4]/20"
+                              }`}
+                            >
+                              {isLunch && <Sun size={20} />}
+                              {isDinner && <Moon size={20} />}
+                              {isBoth && <Sparkles size={20} />}
+                              {isBreakfast && <Coffee size={20} />}
+                              {!isLunch && !isDinner && !isBoth && !isBreakfast && <ChefHat size={20} />}
+                            </div>
+                            <div className="flex flex-col">
+                              <span className="text-base font-black text-primaryText leading-snug">
+                                {plan.plan_name || (isLunch ? "Lunch Only" : isDinner ? "Dinner Only" : "Meal Plan")}
+                              </span>
+                              <span
+                                className={`text-[9px] font-black uppercase tracking-wider w-max mt-0.5 px-2 py-0.5 rounded ${
+                                  isLunch
+                                    ? "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400 border border-amber-200/60"
+                                    : isDinner
+                                    ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400 border border-indigo-200/60"
+                                    : isBoth
+                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-200/60"
+                                    : isBreakfast
+                                    ? "bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400 border border-sky-200/60"
+                                    : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border border-zinc-200/60"
+                                }`}
+                              >
+                                {isBoth ? "Full Day / Both Meals" : plan.meal_type || "Plan"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {isSelected ? (
+                            <span className="bg-[#5B4EE4] text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-xs">
+                              <CheckCircle2 size={12} /> Selected
+                            </span>
+                          ) : (
+                            <span className="text-xs font-bold text-tertiaryText hover:text-primaryText transition-colors">
+                              Select
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Pricing details */}
+                        <div className="grid grid-cols-2 gap-2.5 bg-mainBg/70 p-3.5 rounded-2xl border border-cardBorder">
+                          <div className="flex flex-col">
+                            <span className="text-[10px] font-bold text-secondaryText uppercase tracking-widest mb-0.5">
+                              Monthly Plan
+                            </span>
+                            <span className="text-lg sm:text-xl font-black text-primaryText leading-tight">
+                              {plan.price_monthly ? `₹${Number(plan.price_monthly).toLocaleString("en-IN")}` : "Custom"}
+                              <span className="text-[10px] font-bold text-secondaryText ml-1">/mo</span>
+                            </span>
+                          </div>
+                          <div className="flex flex-col border-l border-cardBorder pl-3">
+                            <span className="text-[10px] font-bold text-secondaryText uppercase tracking-widest mb-0.5">
+                              Single / Daily
+                            </span>
+                            <span className="text-lg sm:text-xl font-black text-primaryText leading-tight">
+                              {plan.price_per_meal ? `₹${Number(plan.price_per_meal).toLocaleString("en-IN")}` : "N/A"}
+                              <span className="text-[10px] font-bold text-secondaryText ml-1">/meal</span>
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* What's included */}
+                        {plan.description && (
+                          <p className="text-xs font-medium text-secondaryText leading-relaxed bg-mainBg/30 p-2.5 rounded-xl border border-cardBorder/40">
+                            <strong className="text-primaryText font-bold mr-1">Includes:</strong>
+                            {plan.description}
+                          </p>
+                        )}
+
+                        {/* Direct Action for this card */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedPlan(plan);
+                            handleWhatsAppConnect(plan);
+                          }}
+                          className="w-full mt-1 py-2 px-3 rounded-xl bg-mainBg hover:bg-[#25D366] hover:text-white border border-cardBorder hover:border-[#25D366] text-xs font-black text-primaryText flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                        >
+                          <WhatsAppIconWhite size={14} /> Inquire for {plan.plan_name || "this plan"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Description */}
             <div className="flex flex-col gap-4 pt-4">
@@ -1048,12 +1378,21 @@ export default function ViewTiffin() {
           <div className="hidden lg:block lg:col-span-4 relative">
             <div className="sticky top-28 bg-surface border border-cardBorder rounded-[2rem] p-6 sm:p-8 shadow-xl flex flex-col gap-6">
               <div className="flex flex-col gap-1 border-b border-cardBorder pb-6">
-                <span className="text-xs font-black text-[#5B4EE4] uppercase tracking-widest">
-                  Subscription Plans
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-[#5B4EE4] uppercase tracking-widest">
+                    {selectedPlan ? `Plan: ${selectedPlan.plan_name}` : "Subscription Plans"}
+                  </span>
+                  {selectedPlan && (
+                    <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full uppercase">
+                      Active
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-end gap-2 mt-2 flex-wrap">
                   <span className="text-4xl font-black text-primaryText leading-none">
-                    {tiffin.price_monthly_min
+                    {selectedPlan?.price_monthly
+                      ? formatCurrency(selectedPlan.price_monthly)
+                      : tiffin.price_monthly_min
                       ? formatRent(
                           tiffin.price_monthly_min,
                           tiffin.price_monthly_max
@@ -1064,17 +1403,42 @@ export default function ViewTiffin() {
                     / month
                   </span>
                 </div>
-                {tiffin.price_per_meal_min && (
+                {(selectedPlan?.price_per_meal || tiffin.price_per_meal_min) && (
                   <p className="text-sm font-bold text-secondaryText mt-2">
                     Or pay{" "}
-                    <span className="text-primaryText">
-                      {formatRent(
-                        tiffin.price_per_meal_min,
-                        tiffin.price_per_meal_max
-                      )}
+                    <span className="text-primaryText font-bold">
+                      {selectedPlan?.price_per_meal
+                        ? formatCurrency(selectedPlan.price_per_meal)
+                        : formatRent(
+                            tiffin.price_per_meal_min,
+                            tiffin.price_per_meal_max
+                          )}
                     </span>{" "}
                     per meal.
                   </p>
+                )}
+
+                {/* Quick Plan Switcher for Desktop Sticky */}
+                {Array.isArray(tiffin.detailed_meal_plans) && tiffin.detailed_meal_plans.length > 1 && (
+                  <div className="flex flex-wrap gap-1.5 mt-4 pt-4 border-t border-cardBorder">
+                    <span className="text-[10px] font-bold text-tertiaryText uppercase tracking-widest w-full mb-1">
+                      Choose Meal Plan:
+                    </span>
+                    {tiffin.detailed_meal_plans.map((p, i) => (
+                      <button
+                        key={p.id || i}
+                        type="button"
+                        onClick={() => setSelectedPlan(p)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          selectedPlan?.id === p.id
+                            ? "bg-[#5B4EE4] text-white shadow-xs"
+                            : "bg-mainBg text-secondaryText hover:text-primaryText border border-cardBorder"
+                        }`}
+                      >
+                        {p.plan_name || (p.meal_type === "lunch" ? "Lunch" : p.meal_type === "dinner" ? "Dinner" : "Plan")}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
 
@@ -1109,16 +1473,16 @@ export default function ViewTiffin() {
 
               {/* Desktop CTA */}
               <button
-                onClick={handleWhatsAppConnect}
+                onClick={() => handleWhatsAppConnect(selectedPlan)}
                 disabled={isConnecting}
-                className="hidden lg:flex w-full bg-[#25D366] hover:bg-[#20b858] text-white py-4 rounded-xl text-sm font-black transition-all shadow-[0_4px_14px_0_rgba(37,211,102,0.39)] items-center justify-center gap-2 active:scale-95 mt-4 disabled:opacity-70"
+                className="hidden lg:flex w-full bg-[#25D366] hover:bg-[#20b858] text-white py-4 rounded-xl text-sm font-black transition-all shadow-[0_4px_14px_0_rgba(37,211,102,0.39)] items-center justify-center gap-2 active:scale-95 mt-4 disabled:opacity-70 cursor-pointer"
               >
                 {isConnecting ? (
                   <Loader2 size={20} className="animate-spin" />
                 ) : (
                   <WhatsAppIconWhite size={18} />
                 )}{" "}
-                Connect on WhatsApp
+                {selectedPlan ? `Inquire: ${selectedPlan.plan_name}` : "Connect on WhatsApp"}
               </button>
 
               <p className="hidden lg:block text-[10px] font-bold text-center text-tertiaryText uppercase tracking-widest mt-2">
@@ -1132,17 +1496,24 @@ export default function ViewTiffin() {
       {/* MOBILE STICKY BOTTOM ACTION BAR */}
       <div className="lg:hidden fixed bottom-0 left-0 w-full bg-surface/95 backdrop-blur-xl border-t border-cardBorder p-4 pb-safe flex items-center justify-between shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-40">
         <div className="flex flex-col min-w-0 pr-4">
-          <span className="text-[9px] font-extrabold text-secondaryText uppercase tracking-widest mb-0.5">
-            Monthly Plan
+          <span className="text-[9px] font-extrabold text-[#5B4EE4] uppercase tracking-widest mb-0.5 truncate">
+            {selectedPlan ? selectedPlan.plan_name : "Monthly Plan"}
           </span>
           <span className="text-xl font-black text-primaryText truncate">
-            {formatRent(tiffin.price_monthly_min, tiffin.price_monthly_max)}
+            {selectedPlan?.price_monthly
+              ? formatCurrency(selectedPlan.price_monthly)
+              : selectedPlan?.price_per_meal
+              ? formatCurrency(selectedPlan.price_per_meal)
+              : formatRent(tiffin.price_monthly_min, tiffin.price_monthly_max)}
+            <span className="text-[10px] font-bold text-secondaryText ml-0.5">
+              {selectedPlan?.price_monthly ? "/mo" : selectedPlan?.price_per_meal ? "/meal" : ""}
+            </span>
           </span>
         </div>
         <button
-          onClick={handleWhatsAppConnect}
+          onClick={() => handleWhatsAppConnect(selectedPlan)}
           disabled={isConnecting}
-          className="bg-[#25D366] active:scale-95 text-white px-6 py-3.5 rounded-xl text-sm font-black transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-70 shrink-0"
+          className="bg-[#25D366] active:scale-95 text-white px-6 py-3.5 rounded-xl text-sm font-black transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-70 shrink-0 cursor-pointer"
         >
           {isConnecting ? (
             <Loader2 size={18} className="animate-spin" />

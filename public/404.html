@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 - Page Not Found | BachelorBase</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #ffffff;
+      color: #0f172a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+      text-align: center;
+    }
+    .content {
+      max-width: 520px;
+      width: 100%;
+    }
+    .code {
+      font-size: clamp(84px, 16vw, 120px);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.05em;
+      color: #5b4ee4;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: clamp(24px, 4vw, 32px);
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+    .message {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #64748b;
+      margin-bottom: 32px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 36px;
+    }
+    .btn-home {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 24px;
+      background-color: #5b4ee4;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 12px;
+      text-decoration: none;
+      transition: background-color 0.2s ease, transform 0.15s ease;
+    }
+    .btn-home:hover {
+      background-color: #4b3ecf;
+      transform: translateY(-1px);
+    }
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 24px;
+      background-color: #f1f5f9;
+      color: #334155;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 12px;
+      text-decoration: none;
+      border: 1px solid #e2e8f0;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .btn-back:hover {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .links a {
+      color: #64748b;
+      font-weight: 600;
+      text-decoration: none;
+      transition: color 0.2s ease;
+    }
+    .links a:hover {
+      color: #5b4ee4;
+    }
+    .footer {
+      margin-top: 48px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="content">
+    <div class="code">404</div>
+    <h1 class="title">Page not found</h1>
+    <p class="message">
+      The page you're looking for doesn't exist, has been removed, or was moved to another URL.
+    </p>
+
+    <div class="actions">
+      <a href="/" class="btn-home">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        Back to Home
+      </a>
+      <button onclick="window.history.length > 1 ? window.history.back() : window.location.href='/'" class="btn-back">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m12 19-7-7 7-7"/>
+          <path d="M19 12H5"/>
+        </svg>
+        Go Back
+      </button>
+    </div>
+
+    <div class="links">
+      <a href="/accommodations">Accommodations</a>
+      <span>•</span>
+      <a href="/tiffins">Tiffins</a>
+      <span>•</span>
+      <a href="/explore">Things to Do</a>
+      <span>•</span>
+      <a href="/contact">Help & Contact</a>
+    </div>
+  </div>
+
+  <div class="footer" style="margin-top: 48px; font-size: 14px; letter-spacing: -0.02em;">
+    <span style="font-weight: 900; color: #5B4EE4;">Bachelor</span><span style="font-weight: 900; color: #0f172a;">Base</span>
+  </div>
+</body>
+</html>

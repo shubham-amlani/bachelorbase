@@ -1,5 +1,6 @@
-export default function Trips(){
-    return (<>
-    Trips Page
-    </>)
+import React from "react";
+import { Navigate } from "react-router-dom";
+
+export default function Trips() {
+  return <Navigate to="/explore" replace />;
 }

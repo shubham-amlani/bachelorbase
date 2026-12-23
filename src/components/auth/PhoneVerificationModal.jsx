@@ -26,13 +26,13 @@ export default function PhoneVerificationModal({ isOpen, onClose, onSuccess }) {
   const handleSavePhone = async (e) => {
     e.preventDefault();
     setError(null);
-    if (phone.length < 10) {
-      setError("Please enter a valid 10-digit number.");
+    const cleanPhone = (phone || "").replace(/\D/g, "").slice(-10);
+    if (cleanPhone.length !== 10) {
+      setError("Please enter a valid 10-digit mobile number.");
       return;
     }
 
     setLoading(true);
-    const formattedPhone = phone.startsWith("+") ? phone : `${phone}`;
 
     try {
       const {
@@ -40,10 +40,23 @@ export default function PhoneVerificationModal({ isOpen, onClose, onSuccess }) {
       } = await supabase.auth.getSession();
       if (!session) throw new Error("User session not found.");
 
+      // Check if phone number is already linked to another user
+      const { data: existingUser } = await supabase
+        .from("users")
+        .select("id")
+        .neq("id", session.user.id)
+        .or(`phone_number.eq.${cleanPhone},phone_number.ilike.%${cleanPhone}%`)
+        .limit(1)
+        .maybeSingle();
+
+      if (existingUser) {
+        throw new Error("This phone number is already linked to another account.");
+      }
+
       const { error: dbError } = await supabase
         .from("users")
         .update({
-          phone_number: formattedPhone,
+          phone_number: cleanPhone,
           is_phone_verified: true,
         })
         .eq("id", session.user.id);

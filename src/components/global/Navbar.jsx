@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../../context/ThemeContext";
-import { supabase } from "../../lib/supabase";
+import { useAuth } from "../../context/AuthContext";
 import {
   Moon,
   Sun,
@@ -15,17 +15,47 @@ import {
 
 export default function Navbar() {
   const { isDarkMode, toggleMode } = useTheme();
+  const { user, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
 
   const [pillStyle, setPillStyle] = useState({ left: 0, width: 0, opacity: 0 });
   const navRefs = useRef([]);
+  const headerRef = useRef(null);
 
-  // Updated PC Top Nav Links
+  useEffect(() => {
+    const updateNavbarHeight = () => {
+      if (headerRef.current) {
+        const height = headerRef.current.getBoundingClientRect().height;
+        if (height > 0) {
+          document.documentElement.style.setProperty(
+            "--navbar-height",
+            `${Math.round(height)}px`
+          );
+        }
+      }
+    };
+
+    updateNavbarHeight();
+
+    let ro;
+    if (typeof ResizeObserver !== "undefined" && headerRef.current) {
+      ro = new ResizeObserver(updateNavbarHeight);
+      ro.observe(headerRef.current);
+    }
+
+    window.addEventListener("resize", updateNavbarHeight);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener("resize", updateNavbarHeight);
+    };
+  }, []);
+
+  // --- UPDATED DESKTOP LINKS ---
+  // Replaced "Institutes" with "Explore" to match mobile parity
   const navLinks = [
     { name: "Home", path: "/" },
-    { name: "Institutes", path: "/institutes" },
+    { name: "Explore", path: "/explore" },
     { name: "About", path: "/about" },
     { name: "Contact", path: "/contact" },
   ];
@@ -33,25 +63,10 @@ export default function Navbar() {
   const activeIndex = navLinks.findIndex((link) =>
     link.path === "/"
       ? location.pathname === "/"
-      : location.pathname.includes(link.path)
+      : location.pathname.includes(link.path) ||
+      (link.path === "/explore" && location.pathname.includes("/things-to-do"))
   );
 
-  // --- Track Active Session ---
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  // --- Animation Pill Logic (Desktop) ---
   useEffect(() => {
     const timeout = setTimeout(() => {
       if (activeIndex !== -1 && navRefs.current[activeIndex]) {
@@ -69,13 +84,16 @@ export default function Navbar() {
   }, [activeIndex, location.pathname]);
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
+    await signOut();
     navigate("/login");
   };
 
   return (
-    <header className="sticky top-0 w-full z-50 bg-surface/90 dark:bg-mainBg/90 backdrop-blur-md border-b border-cardBorder shadow-sm py-3 transition-colors duration-300">
-      <div className="max-w-[1440px] mx-auto px-4 lg:px-8">
+    <header
+      ref={headerRef}
+      className="sticky top-0 w-full z-[100] h-[64px] lg:h-[70px] bg-surface/90 dark:bg-mainBg/90 backdrop-blur-md border-b border-cardBorder shadow-sm transition-colors duration-300 flex items-center"
+    >
+      <div className="max-w-[1440px] mx-auto px-4 lg:px-8 w-full">
         <div className="flex justify-between items-center gap-2">
           {/* Logo */}
           <Link to="/" className="flex items-center group shrink-0">
@@ -105,11 +123,10 @@ export default function Navbar() {
                   key={link.name}
                   to={link.path}
                   ref={(el) => (navRefs.current[index] = el)}
-                  className={`relative z-10 px-3.5 xl:px-5 py-2 text-xs xl:text-sm font-semibold whitespace-nowrap rounded-full transition-all duration-200 ${
-                    isActive
+                  className={`relative z-10 px-3.5 xl:px-5 py-2 text-xs xl:text-sm font-semibold whitespace-nowrap rounded-full transition-all duration-200 ${isActive
                       ? "text-white"
                       : "text-secondaryText hover:text-primaryText hover:bg-cardBorder/40"
-                  }`}
+                    }`}
                 >
                   {link.name}
                 </Link>
@@ -127,7 +144,6 @@ export default function Navbar() {
               {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
             </button>
 
-            {/* Premium Pink Filled Favorites Icon */}
             <Link
               to="/favorites"
               className="p-2.5 bg-mainBg border border-cardBorder shadow-xs rounded-full transition-all hover:scale-105 hover:border-pink-200 active:scale-95"
@@ -136,7 +152,6 @@ export default function Navbar() {
               <Heart size={18} fill="#FF2E51" color="#FF2E51" />
             </Link>
 
-            {/* List Property Button (Desktop Only now) */}
             <Link
               to="/list-property"
               className="flex items-center gap-1.5 text-xs xl:text-sm font-bold text-white px-3 min-[1200px]:px-4 py-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 shadow-md hover:from-amber-400 hover:to-orange-400 transition-all hover:scale-105 active:scale-95"
@@ -145,7 +160,6 @@ export default function Navbar() {
               <span className="hidden min-[1200px]:inline">List Property</span>
             </Link>
 
-            {/* Dynamic Auth Buttons */}
             {user ? (
               <>
                 <Link
@@ -180,7 +194,7 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Mobile Right Side Tools */}
+          {/* Mobile Right Side Tools (Cleaned Up) */}
           <div className="lg:hidden flex items-center gap-2.5 shrink-0">
             <button
               onClick={toggleMode}
@@ -188,15 +202,6 @@ export default function Navbar() {
             >
               {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-
-            {/* Saved Heart moved here for Mobile */}
-            <Link
-              to="/favorites"
-              className="p-2.5 bg-mainBg border border-cardBorder shadow-xs rounded-full transition-all active:scale-95"
-              aria-label="Favorites"
-            >
-              <Heart size={18} fill="#FF2E51" color="#FF2E51" />
-            </Link>
           </div>
         </div>
       </div>

@@ -1,6 +1,14 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
+import {
+  getSavedScroll,
+  recordScroll,
+  restoreScrollForRoute,
+  isEngineBusy,
+  lockScrollForPath,
+  startRouteTransition,
+} from "../../lib/scrollRestorationEngine";
 import {
   MapPin,
   Star,
@@ -17,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import PhoneVerificationModal from "../../components/auth/PhoneVerificationModal";
+import { PropertyCardSkeleton } from "../../components/global/Skeletons";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
@@ -111,15 +120,45 @@ export default function AccommodationsDirectory() {
   });
 
   const showToast = (msg, type = "success", action = null) => {
-    setToast({ msg, type, action });
-    setTimeout(() => setToast(null), 3500);
+    if (typeof window !== "undefined" && window.showToast) {
+      window.showToast(msg, type, action);
+    } else {
+      setToast({ msg, type, action });
+      setTimeout(() => setToast(null), 3500);
+    }
   };
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const currentPath = location.pathname + location.search;
+    const savedY = getSavedScroll(currentPath);
+    if (typeof savedY === "number" && savedY > 0) {
+      restoreScrollForRoute(currentPath, savedY);
+    } else {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
     fetchAllListings();
     fetchUserFavorites();
-  }, []);
+  }, [location.pathname, location.search]);
+
+  useLayoutEffect(() => {
+    const currentPath = location.pathname + location.search;
+    const savedY = getSavedScroll(currentPath);
+    if (typeof savedY === "number" && savedY > 0) {
+      restoreScrollForRoute(currentPath, savedY);
+    }
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (isEngineBusy()) return;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      recordScroll(location.pathname + location.search, y);
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, [location.pathname, location.search]);
 
   const fetchAllListings = async () => {
     setLoading(true);
@@ -127,13 +166,23 @@ export default function AccommodationsDirectory() {
       const { data, error } = await supabase
         .from("pg_flat_listings")
         .select(
-          `*, listing_media (url, is_primary), listing_amenities (food_included)`
+          `*, listing_subscriptions (id, expiry_date, auto_delist_on_expiry, is_active), listing_media (url, is_primary), listing_amenities (food_included)`
         )
         .eq("status", "active")
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setListings(data || []);
+      const todayStr = new Date().toISOString().split("T")[0];
+      const validData = (data || []).filter((item) => {
+        const sub = Array.isArray(item.listing_subscriptions)
+          ? item.listing_subscriptions[0]
+          : item.listing_subscriptions;
+        if (sub && sub.auto_delist_on_expiry && sub.expiry_date && sub.expiry_date < todayStr) {
+          return false;
+        }
+        return true;
+      });
+      setListings(validData);
     } catch (err) {
       console.error(err);
     } finally {
@@ -187,6 +236,24 @@ export default function AccommodationsDirectory() {
     }
 
     actionCallback(session.user.id);
+  };
+
+  const handleListingClick = async (listingId) => {
+    const targetUrl = `/accommodations/view/${listingId}`;
+    const currentPath = location.pathname + location.search;
+    lockScrollForPath(currentPath);
+    startRouteTransition(currentPath);
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session?.user) {
+      sessionStorage.setItem("returnTo", targetUrl);
+      navigate(`/login?redirect=${encodeURIComponent(targetUrl)}`, {
+        state: { returnTo: targetUrl },
+      });
+      return;
+    }
+    navigate(targetUrl, { state: { from: currentPath } });
   };
 
   const handleFavoriteClick = async (e, listingId) => {
@@ -361,7 +428,10 @@ export default function AccommodationsDirectory() {
       </div>
 
       {/* 2. STICKY SEARCH BAR + FILTERS */}
-      <div className="sticky top-[56px] md:top-[64px] lg:top-[72px] z-40 bg-surface border-b border-cardBorder py-2.5 shadow-sm transition-all">
+      <div
+        style={{ top: "calc(var(--navbar-height, 64px) - 1px)" }}
+        className="sticky z-40 bg-surface/95 dark:bg-surface/95 backdrop-blur-xl border-b border-cardBorder py-2.5 shadow-sm transition-all"
+      >
         <div className="max-w-[1440px] mx-auto px-4 lg:px-8 flex items-center justify-center">
           <div className="flex items-center gap-2 w-full max-w-3xl">
             <div className="relative flex-grow">
@@ -652,31 +722,9 @@ export default function AccommodationsDirectory() {
       {/* 4. MAIN PROPERTY GRID (Locked to 4 Columns max for Desktop) */}
       <div className="max-w-[1440px] mx-auto px-4 lg:px-8 py-2 w-full flex-grow">
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 w-full">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 w-full animate-in fade-in duration-300">
             {[...Array(8)].map((_, i) => (
-              <div
-                key={i}
-                className="bg-surface rounded-2xl border border-cardBorder shadow-sm flex flex-col overflow-hidden w-full h-[360px] animate-pulse"
-              >
-                <div className="h-48 w-full bg-black/5 dark:bg-white/5"></div>
-                <div className="p-4 sm:p-5 flex flex-col flex-grow gap-3">
-                  <div className="flex justify-between items-start gap-2">
-                    <div className="h-5 w-2/3 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                    <div className="h-5 w-10 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                  </div>
-                  <div className="h-4 w-1/2 bg-black/5 dark:bg-white/5 rounded-md mt-1"></div>
-                  <div className="flex gap-2 mt-2">
-                    <div className="h-6 w-16 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                    <div className="h-6 w-16 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                  </div>
-                  <div className="mt-auto pt-4 border-t border-cardBorder flex items-center justify-between">
-                    <div className="flex flex-col gap-1.5 w-full">
-                      <div className="h-3 w-16 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                      <div className="h-5 w-24 bg-black/5 dark:bg-white/5 rounded-md"></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <PropertyCardSkeleton key={i} viewType="grid" />
             ))}
           </div>
         ) : filteredAndSortedListings.length === 0 ? (
@@ -704,7 +752,7 @@ export default function AccommodationsDirectory() {
               const primaryMedia =
                 listing.listing_media?.find((m) => m.is_primary) ||
                 listing.listing_media?.[0];
-              const coverImg = primaryMedia
+              const coverImg = primaryMedia?.url
                 ? primaryMedia.url.startsWith("http")
                   ? primaryMedia.url
                   : `${API_BASE}${primaryMedia.url}`
@@ -716,7 +764,7 @@ export default function AccommodationsDirectory() {
               return (
                 <div
                   key={listing.id}
-                  onClick={() => navigate(`/accommodations/view/${listing.id}`)}
+                  onClick={() => handleListingClick(listing.id)}
                   className="bg-surface rounded-2xl border border-cardBorder shadow-sm flex flex-col group overflow-hidden hover:shadow-xl hover:border-[#5B4EE4]/50 transition-all duration-300 cursor-pointer relative"
                 >
                   <div className="relative h-48 w-full bg-mainBg overflow-hidden block shrink-0">
@@ -730,10 +778,11 @@ export default function AccommodationsDirectory() {
 
                     <button
                       onClick={(e) => handleFavoriteClick(e, listing.id)}
-                      className="absolute top-3 left-3 bg-black/40 backdrop-blur-md hover:bg-black/60 p-2 rounded-full transition-colors border border-white/20 shadow-sm z-20 group/btn"
+                      className="absolute top-3 left-3 bg-black/50 backdrop-blur-md hover:bg-black/75 p-2.5 rounded-full transition-all border border-white/30 shadow-md z-20 group/btn hover:scale-110 active:scale-95 cursor-pointer"
+                      title="Save to favorites"
                     >
                       <Heart
-                        size={16}
+                        size={18}
                         className={`transition-transform duration-300 ease-out ${
                           isAnimating ? "scale-[1.7]" : "scale-100"
                         } ${

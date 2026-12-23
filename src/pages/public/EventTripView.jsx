@@ -1,7 +1,15 @@
-import React, { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useLayoutEffect } from "react";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
+import {
+  getSavedScroll,
+  recordScroll,
+  restoreScrollForRoute,
+  startRouteTransition,
+  isEngineBusy,
+} from "../../lib/scrollRestorationEngine";
 import { GoogleMap, useJsApiLoader, Marker } from "@react-google-maps/api";
+import { GenericDetailViewSkeleton } from "../../components/global/Skeletons";
 import {
   Loader2,
   ArrowLeft,
@@ -25,6 +33,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight as ChevronRightIcon,
+  Heart,
 } from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
@@ -56,13 +65,23 @@ const formatTime = (timeString) => {
 };
 
 const getImageUrl = (url) =>
-  url ? (url.startsWith("http") ? url : `${API_BASE}${url}`) : null;
+  url
+    ? url.startsWith("/seed-media/")
+      ? url
+      : url.startsWith("http")
+      ? url
+      : `${API_BASE}${url}`
+    : null;
 
 export default function EventTripView() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isFav, setIsFav] = useState(false);
+  const [animatingHeart, setAnimatingHeart] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState(null);
 
   // --- NATIVE SWIPE LIGHTBOX STATE ---
   const [lightboxIndex, setLightboxIndex] = useState(null);
@@ -79,6 +98,17 @@ export default function EventTripView() {
   useEffect(() => {
     const fetchListing = async () => {
       try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session?.user) {
+          const returnUrl = window.location.pathname + window.location.search;
+          sessionStorage.setItem("returnTo", returnUrl);
+          navigate(`/login?redirect=${encodeURIComponent(returnUrl)}`, { replace: true });
+          return;
+        }
+        setCurrentUserId(session.user.id);
+
         const { data, error } = await supabase
           .from("events_and_trips")
           .select("*")
@@ -86,14 +116,83 @@ export default function EventTripView() {
           .single();
         if (error) throw error;
         setListing(data);
+
+        const { data: favData } = await supabase
+          .from("saved_favorites")
+          .select("id")
+          .eq("user_id", session.user.id)
+          .eq("event_trip_id", id)
+          .maybeSingle();
+        if (favData) setIsFav(true);
       } catch (error) {
         console.error("Error fetching details:", error);
       } finally {
         setLoading(false);
+        const currentPath = location.pathname + location.search;
+        const savedY = getSavedScroll(currentPath);
+        if (typeof savedY === "number" && savedY > 0) {
+          restoreScrollForRoute(currentPath, savedY);
+        }
       }
     };
     fetchListing();
-  }, [id]);
+  }, [id, navigate, location.pathname, location.search]);
+
+  useLayoutEffect(() => {
+    const currentPath = location.pathname + location.search;
+    const savedY = getSavedScroll(currentPath);
+    if (typeof savedY === "number" && savedY > 0) {
+      restoreScrollForRoute(currentPath, savedY);
+    }
+  }, [id, location.pathname, location.search]);
+
+  const handleGoBack = () => {
+    const currentPath = location.pathname + location.search;
+    startRouteTransition(currentPath);
+
+    const origin = location.state?.from;
+    if (origin && typeof origin === "string" && origin !== currentPath) {
+      navigate(origin, { state: { fromDetail: true } });
+    } else {
+      navigate("/?tab=fun", { state: { fromDetail: true } });
+    }
+  };
+
+  const handleToggleFavorite = async () => {
+    if (!currentUserId) return;
+    setAnimatingHeart(true);
+    setTimeout(() => setAnimatingHeart(false), 300);
+    const payload = { user_id: currentUserId, event_trip_id: id };
+    if (isFav) {
+      setIsFav(false);
+      await supabase.from("saved_favorites").delete().match(payload);
+      triggerToast("Removed from favorites", "success");
+    } else {
+      setIsFav(true);
+      const { error } = await supabase.from("saved_favorites").insert(payload);
+      if (error) {
+        setIsFav(false);
+        triggerToast("Could not save favorite", "error");
+        return;
+      }
+      triggerToast("Added to favorites!", "success", {
+        label: "View",
+        url: "/favorites",
+      });
+    }
+  };
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (isEngineBusy()) return;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      recordScroll(location.pathname + location.search, y);
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, [location.pathname, location.search]);
 
   const isTrip = listing?.listing_class === "trip";
   const mediaArray = Array.isArray(listing?.media_urls)
@@ -139,6 +238,38 @@ export default function EventTripView() {
     setTouchCurrentX(null);
   };
 
+  // --- SHARE & TOAST LOGIC ---
+  const [toast, setToast] = useState(null);
+  const triggerToast = (msg, type = "success", action = null) => {
+    if (typeof window !== "undefined" && window.showToast) {
+      window.showToast(msg, type, action);
+    } else {
+      setToast({ msg, type });
+      setTimeout(() => setToast(null), 3000);
+    }
+  };
+
+  const handleShare = async () => {
+    const shareData = {
+      title: listing?.title || "BachelorBase Event & Trip",
+      text: listing?.tagline || "Check this out on BachelorBase!",
+      url: window.location.href,
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          navigator.clipboard.writeText(window.location.href);
+          triggerToast("Link copied to clipboard!");
+        }
+      }
+    } else {
+      navigator.clipboard.writeText(window.location.href);
+      triggerToast("Link copied to clipboard!");
+    }
+  };
+
   const nextImage = (e) => {
     e.stopPropagation();
     if (lightboxIndex < mediaArray.length - 1)
@@ -168,21 +299,16 @@ export default function EventTripView() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [lightboxIndex, mediaArray.length]);
 
-  if (loading)
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-mainBg">
-        <Loader2 size={40} className="animate-spin text-[#5B4EE4]" />
-      </div>
-    );
+  if (loading) return <GenericDetailViewSkeleton />;
   if (!listing)
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-mainBg">
-        <h1 className="text-2xl font-black mb-4">Listing Not Found</h1>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-mainBg gap-4">
+        <h1 className="text-2xl font-black text-primaryText">Listing Not Found</h1>
         <button
-          onClick={() => navigate(-1)}
-          className="text-[#5B4EE4] font-bold"
+          onClick={handleGoBack}
+          className="flex items-center gap-2 px-5 py-2.5 bg-surface border border-cardBorder rounded-full text-sm font-black text-primaryText shadow-sm hover:text-[#5B4EE4] hover:border-[#5B4EE4]/50 transition-all active:scale-95 cursor-pointer"
         >
-          Go Back
+          <ArrowLeft size={16} /> Go Back
         </button>
       </div>
     );
@@ -272,6 +398,37 @@ export default function EventTripView() {
         </div>
       )}
 
+      {/* TOP NAV (Mobile) */}
+      <div className="lg:hidden sticky top-0 z-40 bg-surface/95 backdrop-blur-xl border-b border-cardBorder px-4 py-3 flex items-center justify-between shadow-sm">
+        <button
+          onClick={handleGoBack}
+          className="flex items-center gap-1.5 px-4 py-2 bg-mainBg border border-cardBorder rounded-full text-sm font-black text-primaryText shadow-sm hover:text-[#5B4EE4] hover:border-[#5B4EE4]/50 transition-all active:scale-95 cursor-pointer"
+        >
+          <ArrowLeft size={16} /> Back
+        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleToggleFavorite}
+            className="p-2.5 bg-mainBg border border-cardBorder rounded-full text-primaryText hover:text-pink-500 hover:border-pink-500/50 transition-colors shadow-sm active:scale-95 cursor-pointer"
+            title="Save to favorites"
+          >
+            <Heart
+              size={16}
+              className={`transition-transform duration-300 ${
+                animatingHeart ? "scale-[1.6]" : "scale-100"
+              } ${isFav ? "text-pink-500 fill-pink-500" : ""}`}
+            />
+          </button>
+          <button
+            onClick={handleShare}
+            className="p-2.5 bg-mainBg border border-cardBorder rounded-full text-primaryText hover:text-[#5B4EE4] hover:border-[#5B4EE4]/50 transition-colors shadow-sm active:scale-95 cursor-pointer"
+            title="Share"
+          >
+            <Share2 size={16} />
+          </button>
+        </div>
+      </div>
+
       {/* IMMERSIVE HERO */}
       <div className="relative w-full h-[40vh] sm:h-[50vh] md:h-[60vh] bg-black overflow-hidden border-b border-cardBorder">
         <img
@@ -281,24 +438,43 @@ export default function EventTripView() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-mainBg via-mainBg/80 to-transparent"></div>
 
-        <div className="absolute top-0 left-0 w-full p-4 sm:p-6 flex justify-between items-center z-20">
+        {/* DESKTOP HERO NAV */}
+        <div className="hidden lg:flex absolute top-0 left-0 w-full p-6 justify-between items-center z-20 max-w-[1200px] left-1/2 -translate-x-1/2">
           <button
-            onClick={() => navigate(-1)}
-            className="p-2.5 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl text-white hover:bg-white/20 transition-colors shadow-sm"
+            onClick={handleGoBack}
+            className="flex items-center gap-2 px-5 py-2.5 bg-black/50 hover:bg-black/70 backdrop-blur-md border border-white/20 rounded-2xl text-white font-black text-sm transition-all shadow-md hover:scale-105 active:scale-95 cursor-pointer"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={18} /> Back to {isTrip ? "Trips" : "Events"}
           </button>
-          <button className="p-2.5 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl text-white hover:bg-white/20 transition-colors shadow-sm">
-            <Share2 size={20} />
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleToggleFavorite}
+              className="flex items-center gap-2 px-4 py-2.5 bg-black/50 hover:bg-black/70 backdrop-blur-md border border-white/20 rounded-2xl text-white font-bold text-sm transition-all shadow-md hover:scale-105 active:scale-95 cursor-pointer"
+              title="Save to favorites"
+            >
+              <Heart
+                size={18}
+                className={`transition-transform duration-300 ${
+                  animatingHeart ? "scale-[1.6]" : "scale-100"
+                } ${isFav ? "text-pink-500 fill-pink-500" : "text-white"}`}
+              />
+              <span>{isFav ? "Saved" : "Save"}</span>
+            </button>
+            <button
+              onClick={handleShare}
+              className="flex items-center gap-2 px-5 py-2.5 bg-black/50 hover:bg-black/70 backdrop-blur-md border border-white/20 rounded-2xl text-white font-bold text-sm transition-all shadow-md hover:scale-105 active:scale-95 cursor-pointer"
+            >
+              <Share2 size={18} /> Share
+            </button>
+          </div>
         </div>
 
         <div className="absolute bottom-0 left-0 w-full p-4 sm:p-8 max-w-[1200px] mx-auto z-20 translate-y-4">
           <div className="flex flex-wrap gap-2 mb-3">
             <span
-              className={`bg-${
-                isTrip ? "sky" : "pink"
-              }-500/90 backdrop-blur-md px-3 py-1 rounded-lg text-[10px] font-black uppercase text-white shadow-sm flex items-center gap-1.5 border border-white/20`}
+              className={`${
+                isTrip ? "bg-sky-500/90" : "bg-pink-500/90"
+              } backdrop-blur-md px-3 py-1 rounded-lg text-[10px] font-black uppercase text-white shadow-sm flex items-center gap-1.5 border border-white/20`}
             >
               {isTrip ? <MapIcon size={12} /> : <Ticket size={12} />}{" "}
               {listing.category}
@@ -594,9 +770,11 @@ export default function EventTripView() {
                 }
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`w-full bg-${isTrip ? "sky" : "pink"}-500 hover:bg-${
-                  isTrip ? "sky" : "pink"
-                }-600 text-white py-4 rounded-2xl font-black text-sm transition-all shadow-[0_8px_20px_rgba(0,0,0,0.2)] flex items-center justify-center gap-2 active:scale-95`}
+                className={`w-full ${
+                  isTrip
+                    ? "bg-sky-500 hover:bg-sky-600 shadow-[0_8px_20px_rgba(14,165,233,0.35)]"
+                    : "bg-pink-500 hover:bg-pink-600 shadow-[0_8px_20px_rgba(236,72,153,0.35)]"
+                } text-white py-4 rounded-2xl font-black text-sm transition-all flex items-center justify-center gap-2 active:scale-95 cursor-pointer`}
               >
                 {listing.action_cta_label || "Book Now"}{" "}
                 <ExternalLink size={16} />
@@ -666,6 +844,20 @@ export default function EventTripView() {
           </div>
         </div>
       </div>
+
+      {/* TOAST POPUP */}
+      {toast && (
+        <div
+          className={`fixed bottom-10 left-1/2 -translate-x-1/2 z-[500] border shadow-2xl px-6 py-3.5 rounded-full flex items-center gap-2.5 max-w-[90vw] whitespace-nowrap overflow-hidden animate-in slide-in-from-bottom-8 zoom-in-95 duration-300 ease-out ${
+            toast.type === "error"
+              ? "bg-red-500/95 border-red-400 text-white"
+              : "bg-surface/95 border-cardBorder text-primaryText backdrop-blur-xl"
+          }`}
+        >
+          <CheckCircle2 size={16} className="text-green-500" />
+          <span className="text-xs font-bold">{toast.msg}</span>
+        </div>
+      )}
     </div>
   );
 }
