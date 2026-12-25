@@ -13,6 +13,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
+import { GOOGLE_MAPS_LOADER_OPTIONS } from "../../lib/googleMapsConfig";
 import {
   getSavedScroll,
   recordScroll,
@@ -561,7 +562,6 @@ const CityAreaSelector = ({
 const foodFacilityOptions = [
   { value: "all", label: "All Food Options" },
   { value: "true", label: "With Food (Included)" },
-  { value: "food_optional", label: "Food Optional" },
   { value: "false", label: "Without Food" },
 ];
 
@@ -702,12 +702,7 @@ export default function LocationSearch() {
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [filters, setFilters] = useState(defaultFilters);
 
-  const { isLoaded, loadError } = useJsApiLoader({
-    id: "google-map-script",
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-    libraries: MAP_LIBRARIES,
-    version: "weekly",
-  });
+  const { isLoaded, loadError } = useJsApiLoader(GOOGLE_MAPS_LOADER_OPTIONS);
 
   // Effective coordinates: URL lat/lng or default Ahmedabad coordinates
   const currentCenterLat = parseFloat(targetLat) || 23.0225;
@@ -1318,16 +1313,9 @@ export default function LocationSearch() {
             l.listing_amenities?.food_included === true ||
             (Array.isArray(l.listing_amenities) &&
               l.listing_amenities[0]?.food_included === true);
-          const isFoodOptional = l.food_optional === true;
 
           if (filters.foodIncluded === "true" && !isFoodIncluded) return false;
-          if (filters.foodIncluded === "food_optional" && !isFoodOptional)
-            return false;
-          if (
-            filters.foodIncluded === "false" &&
-            (isFoodIncluded || isFoodOptional)
-          )
-            return false;
+          if (filters.foodIncluded === "false" && isFoodIncluded) return false;
         }
 
         // Sharing filter
@@ -1633,9 +1621,7 @@ export default function LocationSearch() {
                         (Array.isArray(item.listing_amenities) &&
                           item.listing_amenities[0]?.food_included)
                         ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                        : item.food_optional
-                          ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
-                          : "bg-purple-500/10 text-purple-600 border-purple-500/20"
+                        : "bg-purple-500/10 text-purple-600 border-purple-500/20"
                       }`}
                   >
                     {item.listing_amenities?.food_included ||
@@ -1643,10 +1629,6 @@ export default function LocationSearch() {
                         item.listing_amenities[0]?.food_included) ? (
                       <>
                         <Utensils size={10} /> With Food
-                      </>
-                    ) : item.food_optional ? (
-                      <>
-                        <Utensils size={10} /> Food Optional
                       </>
                     ) : (
                       <>

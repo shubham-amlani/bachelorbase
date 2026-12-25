@@ -142,7 +142,7 @@ export default function Footer() {
                   to="/list-property"
                   className="hover:text-accentBlue transition-colors"
                 >
-                  List Your Property
+                  List a Property or Business
                 </Link>
               </li>
             </ul>

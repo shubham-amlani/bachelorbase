@@ -1613,11 +1613,21 @@ export default function Profile() {
                   <BadgeCheck size={12} /> Verified
                 </span>
                 <button
-                  onClick={() => toggleSection("personal")}
-                  className="p-1 text-secondaryText hover:text-[#5B4EE4] hover:bg-mainBg rounded-lg transition-colors"
-                  title="Edit Profile"
+                  type="button"
+                  onClick={() => {
+                    setExpandedSection("personal");
+                    setTimeout(() => {
+                      const el = document.getElementById("personal-profile-section");
+                      if (el) {
+                        el.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }
+                    }, 80);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#5B4EE4]/10 text-[#5B4EE4] border border-[#5B4EE4]/25 hover:bg-[#5B4EE4] hover:text-white active:scale-95 transition-all cursor-pointer shadow-xs"
+                  title="Edit Personal Profile"
                 >
-                  <Edit3 size={15} />
+                  <Edit3 size={12} />
+                  <span>Edit</span>
                 </button>
               </div>
 
@@ -1764,7 +1774,8 @@ export default function Profile() {
 
             {/* ITEM 1: Personal Profile */}
             <div
-              className={`bg-surface rounded-2xl shadow-xs transition-all ${
+              id="personal-profile-section"
+              className={`scroll-mt-24 bg-surface rounded-2xl shadow-xs transition-all ${
                 expandedSection === "personal"
                   ? "ring-2 ring-[#5B4EE4]/40 shadow-md"
                   : "hover:shadow-sm"
@@ -3329,10 +3340,10 @@ export default function Profile() {
                 </div>
                 <div className="flex flex-col min-w-0">
                   <span className="text-sm sm:text-base font-bold text-primaryText tracking-tight">
-                    List a Property
+                    List a Property or Business
                   </span>
                   <span className="text-xs font-medium text-secondaryText truncate">
-                    Post a PG, flat, or flatmate vacancy
+                    Post a PG, flat, tiffin, institute, event, or offer
                   </span>
                 </div>
               </div>

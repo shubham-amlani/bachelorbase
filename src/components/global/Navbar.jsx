@@ -9,15 +9,13 @@ import {
   UserPlus,
   Heart,
   User,
-  LogOut,
   Plus,
 } from "lucide-react";
 
 export default function Navbar() {
   const { isDarkMode, toggleMode } = useTheme();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
 
   const [pillStyle, setPillStyle] = useState({ left: 0, width: 0, opacity: 0 });
   const navRefs = useRef([]);
@@ -82,11 +80,6 @@ export default function Navbar() {
     }, 50);
     return () => clearTimeout(timeout);
   }, [activeIndex, location.pathname]);
-
-  const handleSignOut = async () => {
-    await signOut();
-    navigate("/login");
-  };
 
   return (
     <header
@@ -157,25 +150,16 @@ export default function Navbar() {
               className="flex items-center gap-1.5 text-xs xl:text-sm font-bold text-white px-3 min-[1200px]:px-4 py-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 shadow-md hover:from-amber-400 hover:to-orange-400 transition-all hover:scale-105 active:scale-95"
             >
               <Plus size={16} className="shrink-0" />
-              <span className="hidden min-[1200px]:inline">List Property</span>
+              <span className="hidden min-[1200px]:inline">Request Listing</span>
             </Link>
 
             {user ? (
-              <>
-                <Link
-                  to="/profile"
-                  className="flex items-center gap-1.5 text-xs xl:text-sm font-bold text-primaryText px-4 py-2 rounded-full border border-cardBorder bg-mainBg shadow-xs hover:border-[#5B4EE4] hover:text-[#5B4EE4] transition-all hover:scale-105 active:scale-95"
-                >
-                  <User size={15} /> Profile
-                </Link>
-                <button
-                  onClick={handleSignOut}
-                  className="flex items-center gap-1.5 px-4 py-2 text-xs xl:text-sm font-bold text-secondaryText hover:text-white bg-mainBg hover:bg-red-500 border border-cardBorder hover:border-red-500 shadow-xs rounded-full transition-all hover:scale-105 active:scale-95"
-                  aria-label="Sign Out"
-                >
-                  <LogOut size={15} /> Logout
-                </button>
-              </>
+              <Link
+                to="/profile"
+                className="flex items-center gap-1.5 text-xs xl:text-sm font-bold text-primaryText px-4 py-2 rounded-full border border-cardBorder bg-mainBg shadow-xs hover:border-[#5B4EE4] hover:text-[#5B4EE4] transition-all hover:scale-105 active:scale-95"
+              >
+                <User size={15} /> Profile
+              </Link>
             ) : (
               <>
                 <Link

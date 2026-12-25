@@ -882,10 +882,12 @@ export default function ThingsToDo() {
                       </div>
                     </div>
 
-                    <p className="text-[10px] sm:text-[11px] font-bold text-secondaryText flex items-center gap-1 truncate mb-1.5">
-                      <MapPin size={11} className="text-rose-500 shrink-0" />
-                      <span className="truncate">{item.location_name || "Ahmedabad"}</span>
-                    </p>
+                    {item.location_name && (
+                      <p className="text-[10px] sm:text-[11px] font-bold text-secondaryText flex items-center gap-1 truncate mb-1.5">
+                        <MapPin size={11} className="text-rose-500 shrink-0" />
+                        <span className="truncate">{item.location_name}</span>
+                      </p>
+                    )}
 
                     <p className="text-[10px] text-tertiaryText line-clamp-2 leading-relaxed mb-3">
                       {item.description || "Click to see spot details and reviews."}
@@ -934,16 +936,6 @@ export default function ThingsToDo() {
           }}
           className="fixed inset-0 z-[999] overflow-y-auto overscroll-contain bg-black/85 backdrop-blur-md p-3 sm:p-6 py-6 sm:py-10 flex justify-center items-start animate-in fade-in duration-200"
         >
-          {/* Global Floating Close Button (always accessible at viewport top-right) */}
-          <button
-            onClick={closeDetail}
-            className="fixed top-4 right-4 sm:top-6 sm:right-6 z-[1000] w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/75 hover:bg-black text-white flex items-center justify-center backdrop-blur-md transition-all shadow-2xl hover:scale-105 active:scale-95 cursor-pointer border border-white/20"
-            title="Close modal (Esc)"
-            aria-label="Close modal"
-          >
-            <X size={20} />
-          </button>
-
           {/* Modal Content Card */}
           <div
             onClick={(e) => e.stopPropagation()}

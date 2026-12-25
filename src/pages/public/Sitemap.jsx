@@ -26,7 +26,7 @@ export default function Sitemap() {
     {
       title: "For Property Owners & Partners",
       links: [
-        { name: "List Your Property", path: "/list-property", description: "Submit your PG, flat, or tiffin listing directly to BachelorBase" },
+        { name: "List a Property or Business", path: "/list-property", description: "Submit your PG, flat, tiffin service, institute, event, or local offer directly to BachelorBase" },
         { name: "PG Partner Portal", path: "/owner", description: "Owner login and property management dashboard (pg.bachelorbase.com)" },
       ],
     },

@@ -36,8 +36,10 @@ import {
   Coffee,
   Sparkles,
   UtensilsCrossed,
+  Phone,
 } from "lucide-react";
 import PhoneVerificationModal from "../../components/auth/PhoneVerificationModal";
+import PhotoGallery from "../../components/common/PhotoGallery";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
@@ -598,65 +600,6 @@ export default function ViewTiffin() {
         </div>
       )}
 
-      {/* FULL-SCREEN LIGHTBOX GALLERY */}
-      {isViewerOpen && (
-        <div className="fixed inset-0 z-[999] bg-black/95 backdrop-blur-md flex flex-col animate-in fade-in">
-          <div className="flex items-center justify-between p-4 sm:p-6 shrink-0">
-            <span className="text-white font-bold text-sm bg-white/10 px-4 py-1.5 rounded-full">
-              {activeImage + 1} / {images.length}
-            </span>
-            <button
-              onClick={() => setIsViewerOpen(false)}
-              className="bg-white/10 p-2 rounded-full text-white hover:bg-white/20 transition-colors"
-            >
-              <X size={24} />
-            </button>
-          </div>
-          <div className="flex-1 flex items-center justify-center relative px-4 sm:px-16 min-h-0">
-            <button
-              onClick={() =>
-                setActiveImage((prev) =>
-                  prev === 0 ? images.length - 1 : prev - 1
-                )
-              }
-              className="absolute left-4 sm:left-6 p-3 bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors z-10"
-            >
-              <ChevronLeft size={28} />
-            </button>
-            <img
-              src={images[activeImage]}
-              className="w-full h-full object-contain"
-              alt="Gallery View"
-            />
-            <button
-              onClick={() =>
-                setActiveImage((prev) =>
-                  prev === images.length - 1 ? 0 : prev + 1
-                )
-              }
-              className="absolute right-4 sm:right-6 p-3 bg-white/10 hover:bg-white/20 text-white rounded-full transition-colors z-10"
-            >
-              <ChevronRight size={28} />
-            </button>
-          </div>
-          <div className="p-4 sm:p-6 flex justify-center gap-2 overflow-x-auto no-scrollbar shrink-0">
-            {images.map((img, i) => (
-              <img
-                key={i}
-                onClick={() => setActiveImage(i)}
-                src={img}
-                className={`w-16 h-16 object-cover rounded-lg cursor-pointer border-2 transition-all shrink-0 ${
-                  activeImage === i
-                    ? "border-white opacity-100"
-                    : "border-transparent opacity-40 hover:opacity-100"
-                }`}
-                alt="Thumb"
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Write Review Modal */}
       {isReviewOpen && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
@@ -821,60 +764,12 @@ export default function ViewTiffin() {
           </div>
         </div>
 
-        {/* Dynamic Image Gallery */}
-        <div className="w-full h-[35vh] md:h-[50vh] flex gap-2 md:gap-4 rounded-3xl overflow-hidden mb-8 shadow-sm">
-          <div
-            className="w-full md:w-2/3 h-full relative cursor-pointer group"
-            onClick={() => {
-              setActiveImage(0);
-              setIsViewerOpen(true);
-            }}
-          >
-            <img
-              src={images[0]}
-              alt="Primary"
-              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors"></div>
-            {images.length > 1 && (
-              <div className="md:hidden absolute bottom-3 right-3 bg-white/90 backdrop-blur-md text-zinc-900 font-bold px-3 py-1.5 rounded-lg shadow-lg text-[10px] flex items-center gap-1.5">
-                <ImageIcon size={12} /> {images.length} Photos
-              </div>
-            )}
-          </div>
-          <div className="hidden md:flex flex-col w-1/3 h-full gap-4">
-            {images.slice(1, 3).map((img, idx) => (
-              <div
-                key={idx}
-                className="w-full h-1/2 relative cursor-pointer group overflow-hidden rounded-2xl"
-                onClick={() => {
-                  setActiveImage(idx + 1);
-                  setIsViewerOpen(true);
-                }}
-              >
-                <img
-                  src={img}
-                  alt={`Gallery ${idx + 1}`}
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors"></div>
-                {idx === 1 && images.length > 3 && (
-                  <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white font-black text-lg">
-                    +{images.length - 3} More
-                  </div>
-                )}
-              </div>
-            ))}
-            {images.length === 1 && (
-              <div className="w-full h-full flex flex-col items-center justify-center bg-surface border border-cardBorder rounded-2xl text-tertiaryText">
-                <ChefHat size={32} className="opacity-30 mb-2" />
-                <span className="text-xs font-bold uppercase tracking-widest opacity-50">
-                  No more images
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
+        {/* Standard Swipeable Photo Gallery */}
+        <PhotoGallery
+          images={images}
+          altPrefix={tiffin.provider_name || "Tiffin service"}
+          className="mb-8"
+        />
 
         {/* Content Split Layout */}
         <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 relative">
@@ -912,6 +807,44 @@ export default function ViewTiffin() {
                 <MapPin size={16} className="text-[#5B4EE4]" /> {tiffin.address}
                 , {tiffin.locality}, {tiffin.city}
               </p>
+
+              {/* Quick Contact Buttons (WhatsApp + Call) right above Quick Stats */}
+              {(() => {
+                const rawWa = (tiffin.whatsapp_number || tiffin.contact_number || "")
+                  .toString()
+                  .replace(/\D/g, "")
+                  .slice(-10);
+                const rawCall = (tiffin.contact_number || tiffin.whatsapp_number || "")
+                  .toString()
+                  .replace(/\D/g, "")
+                  .slice(-10);
+                if (!rawWa && !rawCall) return null;
+                const simpleWaMsg = `Hi ${tiffin.provider_name}, I saw your tiffin service on BachelorBase and would like to know more about your meal plans.`;
+                return (
+                  <div className="flex items-center gap-3 pt-3">
+                    {rawWa && (
+                      <a
+                        href={`https://wa.me/91${rawWa}?text=${encodeURIComponent(simpleWaMsg)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 sm:flex-none sm:min-w-[190px] inline-flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20b858] text-white px-5 py-3 rounded-xl text-sm font-black shadow-md shadow-[#25D366]/25 transition-all active:scale-95"
+                      >
+                        <WhatsAppIconWhite size={17} />
+                        <span>WhatsApp</span>
+                      </a>
+                    )}
+                    {rawCall && (
+                      <a
+                        href={`tel:+91${rawCall}`}
+                        className="flex-1 sm:flex-none sm:min-w-[160px] inline-flex items-center justify-center gap-2 bg-surface hover:bg-mainBg text-primaryText border border-cardBorder hover:border-[#5B4EE4]/50 px-5 py-3 rounded-xl text-sm font-black shadow-sm transition-all active:scale-95"
+                      >
+                        <Phone size={16} className="text-[#5B4EE4]" />
+                        <span>Call Now</span>
+                      </a>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* SLEEK QUICK STATS ROW */}

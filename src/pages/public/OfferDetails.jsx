@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
+import PhotoGallery from "../../components/common/PhotoGallery";
 import {
   getSavedScroll,
   recordScroll,
@@ -558,26 +559,11 @@ export default function OfferDetails() {
                   <ImageIcon size={14} className="text-pink-500" /> Offer
                   Gallery
                 </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {mediaArray.map((url, i) => (
-                    <div
-                      key={i}
-                      onClick={() => openLightbox(i)}
-                      className="relative w-full aspect-[4/3] rounded-xl overflow-hidden border border-cardBorder cursor-pointer group shadow-sm"
-                    >
-                      <img
-                        src={getImageUrl(url)}
-                        alt={`Gallery ${i}`}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center backdrop-blur-[1px] opacity-0 group-hover:opacity-100">
-                        <span className="text-white font-black tracking-widest uppercase text-[10px] bg-black/50 px-3 py-1.5 rounded-lg shadow-lg border border-white/20 scale-90 group-hover:scale-100 transition-transform">
-                          View
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <PhotoGallery
+                  images={mediaArray.map((url) => getImageUrl(url))}
+                  altPrefix={offer.title || "Offer gallery"}
+                  heightClass="h-[240px] sm:h-[340px]"
+                />
               </div>
             )}
 

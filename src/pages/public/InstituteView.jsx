@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
+import { GOOGLE_MAPS_LOADER_OPTIONS } from "../../lib/googleMapsConfig";
+import PhotoGallery from "../../components/common/PhotoGallery";
 import {
   getSavedScroll,
   recordScroll,
@@ -50,8 +52,8 @@ const getImageUrl = (url) =>
     ? url.startsWith("/seed-media/")
       ? url
       : url.startsWith("http")
-      ? url
-      : `${API_BASE}${url}`
+        ? url
+        : `${API_BASE}${url}`
     : null;
 
 const tagColors = [
@@ -75,11 +77,7 @@ export default function InstituteView() {
   const [touchCurrentX, setTouchCurrentX] = useState(null);
   const [isSwiping, setIsSwiping] = useState(false);
 
-  const { isLoaded } = useJsApiLoader({
-    id: "google-map-script",
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-    libraries: MAP_LIBRARIES,
-  });
+  const { isLoaded } = useJsApiLoader(GOOGLE_MAPS_LOADER_OPTIONS);
 
   const [reviews, setReviews] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
@@ -352,10 +350,10 @@ export default function InstituteView() {
       try {
         const nextReviews = existingUserReview
           ? reviews.map((r) =>
-              r.id === existingUserReview.id
-                ? { ...r, rating_overall: Number(reviewRating) }
-                : r
-            )
+            r.id === existingUserReview.id
+              ? { ...r, rating_overall: Number(reviewRating) }
+              : r
+          )
           : [...reviews, { rating_overall: Number(reviewRating) }];
         const newAvg = (
           nextReviews.reduce(
@@ -371,7 +369,7 @@ export default function InstituteView() {
             total_reviews: nextReviews.length,
           })
           .eq("id", id);
-      } catch (cacheErr) {}
+      } catch (cacheErr) { }
 
       setIsReviewModalOpen(false);
     } catch (err) {
@@ -408,9 +406,9 @@ export default function InstituteView() {
   const mapCenter =
     institute?.latitude && institute?.longitude
       ? {
-          lat: parseFloat(institute.latitude),
-          lng: parseFloat(institute.longitude),
-        }
+        lat: parseFloat(institute.latitude),
+        lng: parseFloat(institute.longitude),
+      }
       : null;
 
   // --- TOUCH & MOUSE SWIPE LOGIC ---
@@ -528,9 +526,8 @@ export default function InstituteView() {
           <div
             className="w-full h-full flex items-center cursor-grab active:cursor-grabbing"
             style={{
-              transform: `translateX(calc(-${
-                lightboxIndex * 100
-              }vw + ${dragOffset}px))`,
+              transform: `translateX(calc(-${lightboxIndex * 100
+                }vw + ${dragOffset}px))`,
               transition: isSwiping
                 ? "none"
                 : "transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)",
@@ -581,9 +578,8 @@ export default function InstituteView() {
           >
             <Heart
               size={16}
-              className={`transition-transform duration-300 ${
-                animatingHeart ? "scale-[1.6]" : "scale-100"
-              } ${isFav ? "text-pink-500 fill-pink-500" : ""}`}
+              className={`transition-transform duration-300 ${animatingHeart ? "scale-[1.6]" : "scale-100"
+                } ${isFav ? "text-pink-500 fill-pink-500" : ""}`}
             />
           </button>
           <button
@@ -627,9 +623,8 @@ export default function InstituteView() {
             >
               <Heart
                 size={18}
-                className={`transition-transform duration-300 ${
-                  animatingHeart ? "scale-[1.6]" : "scale-100"
-                } ${isFav ? "text-pink-500 fill-pink-500" : "text-white"}`}
+                className={`transition-transform duration-300 ${animatingHeart ? "scale-[1.6]" : "scale-100"
+                  } ${isFav ? "text-pink-500 fill-pink-500" : "text-white"}`}
               />
               <span>{isFav ? "Saved" : "Save"}</span>
             </button>
@@ -663,9 +658,8 @@ export default function InstituteView() {
             <span className="bg-amber-500/90 backdrop-blur-md border border-amber-400 px-2.5 py-1 rounded text-[10px] font-black uppercase text-white shadow-sm flex items-center gap-1.5">
               <Star size={12} className="fill-white text-white" />{" "}
               {Number(avgScore) > 0
-                ? `${avgScore} (${reviews.length} ${
-                    reviews.length === 1 ? "Review" : "Reviews"
-                  })`
+                ? `${avgScore} (${reviews.length} ${reviews.length === 1 ? "Review" : "Reviews"
+                })`
                 : "New Listing"}
             </span>
           </div>
@@ -751,30 +745,11 @@ export default function InstituteView() {
                 <ImageIcon size={20} className="text-indigo-500" /> Facility
                 Gallery
               </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {mediaArray.map((url, i) => (
-                  <div
-                    key={i}
-                    onClick={() => openLightbox(i)}
-                    className={`relative w-full rounded-2xl overflow-hidden border border-cardBorder cursor-pointer group shadow-sm ${
-                      i === 0 && mediaArray.length % 2 !== 0
-                        ? "col-span-2 sm:col-span-3 aspect-video"
-                        : "aspect-[4/3]"
-                    }`}
-                  >
-                    <img
-                      src={getImageUrl(url)}
-                      alt={`Gallery ${i}`}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center backdrop-blur-[1px] opacity-0 group-hover:opacity-100">
-                      <span className="text-white font-black tracking-widest uppercase text-[10px] bg-black/50 px-4 py-2 rounded-xl shadow-lg border border-white/20 scale-90 group-hover:scale-100 transition-transform">
-                        View Full
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <PhotoGallery
+                images={mediaArray.map((url) => getImageUrl(url))}
+                altPrefix={institute.name || "Institute gallery"}
+                heightClass="h-[250px] sm:h-[360px] md:h-[420px]"
+              />
             </div>
           )}
 
@@ -787,9 +762,8 @@ export default function InstituteView() {
                 {courses.map((course, i) => (
                   <span
                     key={i}
-                    className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-black uppercase tracking-wider shadow-sm border ${
-                      tagColors[i % tagColors.length]
-                    }`}
+                    className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-black uppercase tracking-wider shadow-sm border ${tagColors[i % tagColors.length]
+                      }`}
                   >
                     {course}
                   </span>
@@ -1142,11 +1116,10 @@ export default function InstituteView() {
       {/* TOAST NOTIFICATION */}
       {toast && (
         <div
-          className={`fixed bottom-8 left-1/2 -translate-x-1/2 z-[300] px-5 py-3 rounded-2xl shadow-2xl text-xs font-black flex items-center gap-2 animate-in fade-in slide-in-from-bottom-4 ${
-            toast.type === "error"
-              ? "bg-red-500 text-white"
-              : "bg-emerald-500 text-white"
-          }`}
+          className={`fixed bottom-8 left-1/2 -translate-x-1/2 z-[300] px-5 py-3 rounded-2xl shadow-2xl text-xs font-black flex items-center gap-2 animate-in fade-in slide-in-from-bottom-4 ${toast.type === "error"
+            ? "bg-red-500 text-white"
+            : "bg-emerald-500 text-white"
+            }`}
         >
           <CheckCircle2 size={16} /> {toast.msg}
         </div>
@@ -1209,12 +1182,12 @@ export default function InstituteView() {
                   {reviewRating === 5
                     ? "⭐⭐⭐⭐⭐ Exceptional"
                     : reviewRating === 4
-                    ? "⭐⭐⭐⭐ Very Good"
-                    : reviewRating === 3
-                    ? "⭐⭐⭐ Average"
-                    : reviewRating === 2
-                    ? "⭐⭐ Below Average"
-                    : "⭐ Poor"}
+                      ? "⭐⭐⭐⭐ Very Good"
+                      : reviewRating === 3
+                        ? "⭐⭐⭐ Average"
+                        : reviewRating === 2
+                          ? "⭐⭐ Below Average"
+                          : "⭐ Poor"}
                 </span>
               </div>
 

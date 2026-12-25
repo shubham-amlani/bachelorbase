@@ -20,9 +20,21 @@ const REGISTRY_EXPIRY_MS = 6 * 60 * 60 * 1000; // 6 hours
 let scrollRegistry = {};
 let isRestoringScroll = false;
 let isTransitioning = false;
+let navigationRestoreAllowed = true;
 let transitionTimeout = null;
 let scrollListenerAttached = false;
 let currentActivePath = typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
+
+/**
+ * Controls whether scroll restoration is permitted for the current navigation.
+ * True for back navigation (POP), in-app back (fromDetail), and mobile tab switches;
+ * False for fresh forward navigation (PUSH) so clicking a listing always opens at the top.
+ */
+export const setNavigationRestoreAllowed = (allowed) => {
+  navigationRestoreAllowed = Boolean(allowed);
+};
+
+export const isNavigationRestoreAllowed = () => navigationRestoreAllowed;
 
 // Bottom navigation tabs configuration
 const TAB_ROOTS = {
@@ -353,13 +365,23 @@ export const clearSavedScroll = (path) => {
  */
 let activeRestoreCleanup = null;
 
-export const restoreScrollForRoute = (path, preferredY = null) => {
-  if (typeof window === "undefined") return;
-
+export const cancelActiveScrollRestore = () => {
   if (activeRestoreCleanup) {
     activeRestoreCleanup();
     activeRestoreCleanup = null;
   }
+};
+
+export const restoreScrollForRoute = (path, preferredY = null) => {
+  if (typeof window === "undefined") return;
+
+  // Never restore scroll on forward PUSH navigations (e.g. clicking a listing again)
+  if (!navigationRestoreAllowed) {
+    cancelActiveScrollRestore();
+    return;
+  }
+
+  cancelActiveScrollRestore();
 
   const fullPath = path || (window.location.pathname + window.location.search);
   const targetY = typeof preferredY === "number" ? preferredY : getSavedScroll(fullPath);

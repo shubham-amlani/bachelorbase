@@ -72,7 +72,7 @@ const MobileBottomNav = () => {
       // Switching to a different tab stack -> restore its last active route with replace to avoid history pollution.
       // Home tab always navigates cleanly directly to "/" to prevent flashing intermediate routes.
       const targetRoute = item.key === "home" ? "/" : getTabRoute(item.key);
-      navigate(targetRoute, { replace: true });
+      navigate(targetRoute, { replace: true, state: { fromTabSwitch: true } });
     }
   };
 

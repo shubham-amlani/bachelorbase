@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useLayoutEffect } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
+import { GOOGLE_MAPS_LOADER_OPTIONS } from "../../lib/googleMapsConfig";
+import PhotoGallery from "../../components/common/PhotoGallery";
 import {
   getSavedScroll,
   recordScroll,
@@ -89,11 +91,7 @@ export default function EventTripView() {
   const [touchCurrentX, setTouchCurrentX] = useState(null);
   const [isSwiping, setIsSwiping] = useState(false);
 
-  const { isLoaded } = useJsApiLoader({
-    id: "google-map-script",
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-    libraries: MAP_LIBRARIES,
-  });
+  const { isLoaded } = useJsApiLoader(GOOGLE_MAPS_LOADER_OPTIONS);
 
   useEffect(() => {
     const fetchListing = async () => {
@@ -479,9 +477,11 @@ export default function EventTripView() {
               {isTrip ? <MapIcon size={12} /> : <Ticket size={12} />}{" "}
               {listing.category}
             </span>
-            <span className="bg-white/20 backdrop-blur-md border border-white/30 px-3 py-1 rounded-lg text-[10px] font-black uppercase text-white shadow-sm flex items-center gap-1.5">
-              <MapPin size={12} /> {listing.location_city}
-            </span>
+            {listing.location_city?.trim() && (
+              <span className="bg-white/20 backdrop-blur-md border border-white/30 px-3 py-1 rounded-lg text-[10px] font-black uppercase text-white shadow-sm flex items-center gap-1.5">
+                <MapPin size={12} /> {listing.location_city}
+              </span>
+            )}
           </div>
           <h1 className="text-3xl sm:text-5xl font-black text-primaryText leading-tight drop-shadow-md mb-2">
             {listing.title}
@@ -507,30 +507,11 @@ export default function EventTripView() {
                 />{" "}
                 Experience Gallery
               </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {mediaArray.map((url, i) => (
-                  <div
-                    key={i}
-                    onClick={() => openLightbox(i)}
-                    className={`relative w-full rounded-2xl overflow-hidden border border-cardBorder cursor-pointer group shadow-sm ${
-                      i === 0 && mediaArray.length % 2 !== 0
-                        ? "col-span-2 sm:col-span-3 aspect-video"
-                        : "aspect-[4/3]"
-                    }`}
-                  >
-                    <img
-                      src={getImageUrl(url)}
-                      alt={`Gallery ${i}`}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center backdrop-blur-[1px] opacity-0 group-hover:opacity-100">
-                      <span className="text-white font-black tracking-widest uppercase text-[10px] bg-black/50 px-4 py-2 rounded-xl shadow-lg border border-white/20 scale-90 group-hover:scale-100 transition-transform">
-                        View Full
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <PhotoGallery
+                images={mediaArray.map((url) => getImageUrl(url))}
+                altPrefix={listing.title || "Event gallery"}
+                heightClass="h-[250px] sm:h-[360px] md:h-[420px]"
+              />
             </div>
           )}
 

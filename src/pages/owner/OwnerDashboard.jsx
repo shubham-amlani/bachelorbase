@@ -291,7 +291,6 @@ export default function OwnerDashboard() {
         price_ac: c.price_ac ? String(c.price_ac) : "",
         price_non_ac: c.price_non_ac ? String(c.price_non_ac) : "",
         deposit: c.deposit ? String(c.deposit) : "",
-        is_available: c.is_available !== false,
       }))
     );
   }, []);
@@ -548,7 +547,6 @@ export default function OwnerDashboard() {
         price_ac: "",
         price_non_ac: "",
         deposit: "",
-        is_available: true,
       },
     ]);
   };
@@ -577,7 +575,6 @@ export default function OwnerDashboard() {
           price_ac: c.price_ac ? parseInt(c.price_ac, 10) : null,
           price_non_ac: c.price_non_ac ? parseInt(c.price_non_ac, 10) : null,
           deposit: c.deposit ? c.deposit.trim() : null,
-          is_available: c.is_available !== false,
         }))
         .filter((c) => c.room_type || c.price_ac || c.price_non_ac);
 
@@ -623,7 +620,7 @@ export default function OwnerDashboard() {
 
       setPricingToast({
         type: "success",
-        msg: "Room prices & availability updated successfully!",
+        msg: "Room prices updated successfully!",
       });
       setTimeout(() => setPricingToast(null), 4000);
     } catch (err) {
@@ -1592,7 +1589,7 @@ export default function OwnerDashboard() {
                     Manage Room Rates & Search Inquiries
                   </h3>
                   <p className="text-xs text-secondaryText leading-relaxed">
-                    Update room availability and AC/Non-AC rents, or verify WhatsApp inquiries using student IDs.
+                    Update AC/Non-AC room rents and security deposits, or verify WhatsApp inquiries using student IDs.
                   </p>
                 </div>
 
@@ -1685,7 +1682,7 @@ export default function OwnerDashboard() {
                   Room Types & Pricing ({pricingConfigs.length})
                 </h2>
                 <p className="text-xs text-secondaryText mt-0.5">
-                  Update AC/Non-AC rents, security deposit, and room availability.
+                  Update AC/Non-AC rents and security deposit for each room type.
                 </p>
               </div>
 
@@ -1812,51 +1809,19 @@ export default function OwnerDashboard() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 pt-1">
-                      <div>
-                        <label className="text-[11px] font-semibold uppercase tracking-wider text-tertiaryText block mb-1">
-                          Security Deposit (₹)
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 1 Month Rent"
-                          value={config.deposit}
-                          onChange={(e) =>
-                            handlePricingFieldChange(idx, "deposit", e.target.value)
-                          }
-                          className="w-full bg-mainBg rounded-xl px-3 py-2 text-xs sm:text-sm text-primaryText border-none outline-none focus:ring-2 focus:ring-[#5B4EE4]/30"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] font-semibold uppercase tracking-wider text-tertiaryText block mb-1">
-                          Availability
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handlePricingFieldChange(
-                              idx,
-                              "is_available",
-                              !config.is_available
-                            )
-                          }
-                          className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${config.is_available
-                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                            : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
-                            }`}
-                        >
-                          {config.is_available ? (
-                            <>
-                              <Check size={14} /> Available
-                            </>
-                          ) : (
-                            <>
-                              <X size={14} /> Fully Occupied
-                            </>
-                          )}
-                        </button>
-                      </div>
+                    <div className="pt-1">
+                      <label className="text-[11px] font-semibold uppercase tracking-wider text-tertiaryText block mb-1">
+                        Security Deposit (₹)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 1 Month Rent"
+                        value={config.deposit}
+                        onChange={(e) =>
+                          handlePricingFieldChange(idx, "deposit", e.target.value)
+                        }
+                        className="w-full bg-mainBg rounded-xl px-3.5 py-2 text-xs sm:text-sm text-primaryText border-none outline-none focus:ring-2 focus:ring-[#5B4EE4]/30"
+                      />
                     </div>
                   </div>
                 ))}

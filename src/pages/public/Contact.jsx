@@ -148,7 +148,7 @@ export default function Contact() {
           </h1>
           <p className="text-sm md:text-base font-medium text-secondaryText max-w-xl">
             Whether you're looking for your next home, need help with the
-            platform, or want to list a property, we're here for you.
+            platform, or want to list a property or business, we're here for you.
           </p>
         </div>
       </div>
@@ -186,14 +186,13 @@ export default function Contact() {
 
           <div className="flex flex-col gap-3 relative z-10 w-full sm:w-2/3 mb-6 sm:mb-0 text-center sm:text-left">
             <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest bg-amber-500/10 w-fit px-2.5 py-1 rounded-md mx-auto sm:mx-0">
-              For Owners & Managers
+              For Owners & Business Partners
             </span>
             <h2 className="text-2xl md:text-3xl font-black text-primaryText leading-tight">
-              Got a property? <br className="hidden lg:block" /> List it today.
+              Got a property or business? <br className="hidden lg:block" /> List it today.
             </h2>
             <p className="text-sm font-medium text-secondaryText">
-              Connect directly with a community of verified tenants. No brokers.
-              Take full control of your listings.
+              List your PG, flat, tiffin service, coaching institute, event, or local offer directly to students & bachelors. Zero brokerage.
             </p>
           </div>
 
@@ -201,7 +200,7 @@ export default function Contact() {
             to="/list-property"
             className="w-full sm:w-auto relative z-10 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white px-6 py-3.5 rounded-xl text-sm font-black transition-all shadow-lg flex items-center justify-center gap-2 active:scale-95 shrink-0"
           >
-            List Property <ArrowRight size={18} />
+            List a Property or Business <ArrowRight size={18} />
           </Link>
         </div>
 

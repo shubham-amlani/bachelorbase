@@ -348,23 +348,24 @@ const RoomPricingTable = ({ configurations }) => {
 
   const showAc = hasAc || (!hasAc && !hasNonAc);
   const showNonAc = hasNonAc;
+  const bothColumns = showAc && showNonAc;
 
   return (
-    <div className="w-full overflow-hidden rounded-2xl border border-slate-200 dark:border-cardBorder bg-white dark:bg-surface shadow-2xs">
+    <div className="w-full overflow-x-auto no-scrollbar rounded-2xl border border-slate-200 dark:border-cardBorder bg-white dark:bg-surface shadow-2xs">
       <table className="w-full text-left border-collapse">
         <thead>
           <tr className="bg-slate-50 dark:bg-mainBg/70 border-b border-slate-200 dark:border-cardBorder">
-            <th className="py-2.5 px-3 text-[11px] font-bold text-slate-500 dark:text-secondaryText uppercase tracking-wider whitespace-nowrap">
+            <th className="py-2.5 px-2.5 sm:px-3 text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-secondaryText uppercase tracking-wider">
               Room Type
             </th>
             {showAc && (
-              <th className="py-2.5 px-3 text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider text-right whitespace-nowrap">
-                {showNonAc ? "AC Rent" : "Rent"}
+              <th className="py-2.5 px-2 sm:px-2.5 text-[10px] sm:text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider text-right whitespace-nowrap">
+                {bothColumns ? "AC" : "Rent"}
               </th>
             )}
             {showNonAc && (
-              <th className="py-2.5 px-3 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider text-right whitespace-nowrap">
-                {showAc ? "Non-AC Rent" : "Rent"}
+              <th className="py-2.5 px-2 sm:px-2.5 text-[10px] sm:text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider text-right whitespace-nowrap">
+                {bothColumns ? "Non-AC" : "Rent"}
               </th>
             )}
           </tr>
@@ -375,16 +376,16 @@ const RoomPricingTable = ({ configurations }) => {
               key={idx}
               className="hover:bg-slate-50/60 dark:hover:bg-mainBg/40 transition-colors"
             >
-              <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-primaryText whitespace-nowrap">
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <Home size={14} className="text-[#5B4EE4] shrink-0" />
-                  <span className="whitespace-nowrap">{config.room_type}</span>
+              <td className="py-2.5 px-2.5 sm:px-3 font-bold text-slate-900 dark:text-primaryText align-middle">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Home size={13} className="text-[#5B4EE4] shrink-0" />
+                  <span className="leading-snug break-words">{config.room_type}</span>
                 </div>
               </td>
               {showAc && (
-                <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                <td className="py-2.5 px-2 sm:px-2.5 text-right whitespace-nowrap align-middle">
                   {config.price_ac ? (
-                    <span className="inline-block px-2.5 py-1 rounded-lg font-black text-blue-700 dark:text-blue-300 bg-blue-500/10 border border-blue-500/20 shadow-2xs whitespace-nowrap">
+                    <span className="inline-block px-2 py-1 rounded-lg text-[11px] sm:text-xs font-black text-blue-700 dark:text-blue-300 bg-blue-500/10 border border-blue-500/20 shadow-2xs whitespace-nowrap">
                       {formatCurrency(config.price_ac)}
                     </span>
                   ) : (
@@ -393,9 +394,9 @@ const RoomPricingTable = ({ configurations }) => {
                 </td>
               )}
               {showNonAc && (
-                <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                <td className="py-2.5 px-2 sm:px-2.5 text-right whitespace-nowrap align-middle">
                   {config.price_non_ac ? (
-                    <span className="inline-block px-2.5 py-1 rounded-lg font-black text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 shadow-2xs whitespace-nowrap">
+                    <span className="inline-block px-2 py-1 rounded-lg text-[11px] sm:text-xs font-black text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 shadow-2xs whitespace-nowrap">
                       {formatCurrency(config.price_non_ac)}
                     </span>
                   ) : (
@@ -577,7 +578,10 @@ export default function PublicAccommodationView() {
   // Gallery & Swipe States
   const galleryRef = useRef(null);
   const thumbnailsRef = useRef(null);
+  const categoryTabsRef = useRef(null);
   const lightboxScrollRef = useRef(null);
+  const isProgrammaticGalleryScroll = useRef(false);
+  const programmaticScrollTimer = useRef(null);
   const galleryTouchStartPos = useRef({ x: 0, y: 0 });
   const galleryHasSwiped = useRef(false);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
@@ -630,20 +634,35 @@ export default function PublicAccommodationView() {
     return counts;
   }, [media]);
 
-  const filteredMedia = useMemo(() => {
-    if (selectedGalleryCategory === "All") return media;
-    return media.filter(
-      (m) =>
-        (m.media_category || "General").trim().toLowerCase() ===
-        selectedGalleryCategory.toLowerCase()
-    );
-  }, [media, selectedGalleryCategory]);
+  // Always keep full category-grouped media in the horizontal gallery so swiping
+  // past the last photo of one category seamlessly continues into the next category.
+  const filteredMedia = media;
 
   const handleSelectGalleryCategory = (cat) => {
     setSelectedGalleryCategory(cat);
-    setActivePhotoIndex(0);
+    const targetIndex =
+      cat === "All"
+        ? 0
+        : media.findIndex(
+            (m) =>
+              (m.media_category || "General").trim().toLowerCase() ===
+              cat.toLowerCase()
+          );
+    const safeIdx = targetIndex >= 0 ? targetIndex : 0;
+    setActivePhotoIndex(safeIdx);
     if (galleryRef.current) {
-      galleryRef.current.scrollTo({ left: 0, behavior: "smooth" });
+      const itemWidth = galleryRef.current.clientWidth;
+      isProgrammaticGalleryScroll.current = true;
+      if (programmaticScrollTimer.current) {
+        clearTimeout(programmaticScrollTimer.current);
+      }
+      galleryRef.current.scrollTo({
+        left: safeIdx * itemWidth,
+        behavior: "smooth",
+      });
+      programmaticScrollTimer.current = setTimeout(() => {
+        isProgrammaticGalleryScroll.current = false;
+      }, 450);
     }
   };
 
@@ -800,9 +819,21 @@ export default function PublicAccommodationView() {
         }
 
         setListing(data);
-        const sortedMedia = (data.listing_media || []).sort(
-          (a, b) =>
-            b.is_primary - a.is_primary || a.display_order - b.display_order
+        // Preserve admin-defined category order via display_order, grouping each category's
+        // photos contiguously (with primary photo first within its category).
+        const rawSortedMedia = [...(data.listing_media || [])].sort(
+          (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)
+        );
+        const groupedMediaMap = new Map();
+        rawSortedMedia.forEach((m) => {
+          const catKey = (m.media_category || "General").trim() || "General";
+          if (!groupedMediaMap.has(catKey)) {
+            groupedMediaMap.set(catKey, []);
+          }
+          groupedMediaMap.get(catKey).push(m);
+        });
+        const sortedMedia = Array.from(groupedMediaMap.values()).flatMap((catPhotos) =>
+          catPhotos.sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0))
         );
         setMedia(sortedMedia);
         setLandmarks(data.listing_landmarks_proximity || []);
@@ -1836,8 +1867,22 @@ export default function PublicAccommodationView() {
     const itemWidth = galleryRef.current.clientWidth;
     if (!itemWidth) return;
     const newIndex = Math.round(scrollPosition / itemWidth);
-    if (newIndex >= 0 && newIndex < filteredMedia.length && newIndex !== activePhotoIndex) {
-      setActivePhotoIndex(newIndex);
+    if (newIndex >= 0 && newIndex < filteredMedia.length) {
+      if (newIndex !== activePhotoIndex) {
+        setActivePhotoIndex(newIndex);
+      }
+      // Auto-sync the active category pill when swiping past the end of one category into the next
+      if (!isProgrammaticGalleryScroll.current && selectedGalleryCategory !== "All") {
+        const currentPhotoCat = (
+          filteredMedia[newIndex]?.media_category || "General"
+        ).trim();
+        if (
+          currentPhotoCat &&
+          currentPhotoCat.toLowerCase() !== selectedGalleryCategory.toLowerCase()
+        ) {
+          setSelectedGalleryCategory(currentPhotoCat);
+        }
+      }
     }
   };
 
@@ -1845,24 +1890,68 @@ export default function PublicAccommodationView() {
     if (!galleryRef.current) return;
     const itemWidth = galleryRef.current.clientWidth;
     if (!itemWidth) return;
+    isProgrammaticGalleryScroll.current = true;
+    if (programmaticScrollTimer.current) {
+      clearTimeout(programmaticScrollTimer.current);
+    }
     galleryRef.current.scrollTo({
       left: index * itemWidth,
       behavior: "smooth",
     });
     setActivePhotoIndex(index);
+    if (selectedGalleryCategory !== "All" && filteredMedia[index]) {
+      const targetCat = (filteredMedia[index].media_category || "General").trim();
+      if (targetCat && targetCat.toLowerCase() !== selectedGalleryCategory.toLowerCase()) {
+        setSelectedGalleryCategory(targetCat);
+      }
+    }
+    programmaticScrollTimer.current = setTimeout(() => {
+      isProgrammaticGalleryScroll.current = false;
+    }, 450);
   };
 
-  // Keep active thumbnail centered in thumbnail row
+  // Keep active thumbnail centered horizontally WITHOUT scrollIntoView (which causes vertical jumping on iOS Safari)
   useEffect(() => {
-    if (thumbnailsRef.current && thumbnailsRef.current.children[activePhotoIndex]) {
-      const activeThumb = thumbnailsRef.current.children[activePhotoIndex];
-      activeThumb.scrollIntoView({
+    const container = thumbnailsRef.current;
+    const activeThumb = container?.children?.[activePhotoIndex];
+    if (container && activeThumb) {
+      const targetLeft =
+        activeThumb.offsetLeft -
+        container.clientWidth / 2 +
+        activeThumb.clientWidth / 2;
+      container.scrollTo({
+        left: Math.max(0, targetLeft),
         behavior: "smooth",
-        block: "nearest",
-        inline: "center",
       });
     }
   }, [activePhotoIndex]);
+
+  // Keep active category pill centered horizontally on auto-category-switch
+  useEffect(() => {
+    const container = categoryTabsRef.current;
+    if (!container) return;
+    const activePill = container.querySelector('[data-active-cat="true"]');
+    if (activePill) {
+      const targetLeft =
+        activePill.offsetLeft -
+        container.clientWidth / 2 +
+        activePill.clientWidth / 2;
+      container.scrollTo({
+        left: Math.max(0, targetLeft),
+        behavior: "smooth",
+      });
+    }
+  }, [selectedGalleryCategory]);
+
+  // Lock background page scrolling while fullscreen lightbox is open (prevents iOS vertical bounce)
+  useEffect(() => {
+    if (!isFullScreenViewerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isFullScreenViewerOpen]);
 
   // --- NATIVE SMOOTH LIGHTBOX & GALLERY LOGIC ---
   const closeLightbox = () => {
@@ -3031,7 +3120,7 @@ export default function PublicAccommodationView() {
       {/* FULL SCREEN LIGHTBOX VIEWER */}
       {isFullScreenViewerOpen && media.length > 0 && (
         <div
-          className="fixed inset-0 z-[999] bg-black/98 backdrop-blur-xl flex flex-col justify-between animate-in fade-in zoom-in-95 duration-200 select-none"
+          className="fixed inset-0 h-[100dvh] z-[999] bg-black/98 backdrop-blur-xl flex flex-col justify-between animate-in fade-in zoom-in-95 duration-200 select-none overflow-hidden overscroll-none"
           onClick={closeLightbox}
         >
           {/* Lightbox Top Header */}
@@ -3102,14 +3191,13 @@ export default function PublicAccommodationView() {
             <div
               ref={lightboxScrollRef}
               onScroll={handleLightboxScroll}
-              className="w-full h-full flex overflow-x-auto snap-x snap-mandatory no-scrollbar select-none"
-              style={{ WebkitOverflowScrolling: "touch" }}
+              className="w-full h-full flex overflow-x-auto overflow-y-hidden overscroll-none touch-pan-x snap-x snap-mandatory no-scrollbar select-none"
               onClick={(e) => e.stopPropagation()}
             >
               {media.map((m, i) => (
                 <div
                   key={i}
-                  className="w-full min-w-full h-full shrink-0 snap-center flex items-center justify-center p-2 sm:p-12 select-none"
+                  className="w-full min-w-full h-full shrink-0 snap-center snap-always flex items-center justify-center p-2 sm:p-12 select-none overflow-hidden"
                 >
                   <img
                     src={getImageUrlStr(m.url)}
@@ -3424,15 +3512,11 @@ export default function PublicAccommodationView() {
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-widest border flex items-center gap-1 shadow-sm ${rawAmenities?.food_included
                       ? "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-600"
-                      : listing.food_optional
-                        ? "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20 text-amber-600"
-                        : "bg-zinc-50 dark:bg-zinc-500/10 border-zinc-200 dark:border-zinc-500/20 text-zinc-600 dark:text-zinc-400"
+                      : "bg-zinc-50 dark:bg-zinc-500/10 border-zinc-200 dark:border-zinc-500/20 text-zinc-600 dark:text-zinc-400"
                       }`}
                   >
                     {rawAmenities?.food_included ? (
                       <><Utensils size={10} /> With Food</>
-                    ) : listing.food_optional ? (
-                      <><Utensils size={10} /> Food Optional</>
                     ) : (
                       <><UtensilsCrossed size={10} /> Without Food</>
                     )}
@@ -3455,9 +3539,13 @@ export default function PublicAccommodationView() {
               <div className="flex flex-col gap-3 w-full">
                 {/* Category Filter Pills */}
                 {galleryCategories.length > 1 && (
-                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                  <div
+                    ref={categoryTabsRef}
+                    className="flex items-center gap-2 overflow-x-auto overflow-y-hidden no-scrollbar pb-1"
+                  >
                     <button
                       type="button"
+                      data-active-cat={selectedGalleryCategory === "All" ? "true" : "false"}
                       onClick={() => handleSelectGalleryCategory("All")}
                       className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-all shrink-0 cursor-pointer ${selectedGalleryCategory === "All"
                         ? "bg-[#5B4EE4] text-white border-[#5B4EE4] shadow-sm"
@@ -3475,6 +3563,7 @@ export default function PublicAccommodationView() {
                         <button
                           key={cat}
                           type="button"
+                          data-active-cat={isSelected ? "true" : "false"}
                           onClick={() => handleSelectGalleryCategory(cat)}
                           className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${isSelected
                             ? "bg-[#5B4EE4] text-white border-[#5B4EE4] shadow-sm"
@@ -3504,14 +3593,10 @@ export default function PublicAccommodationView() {
                       onScroll={handleScrollUpdateActiveIndex}
                       onTouchStart={handleGalleryTouchStart}
                       onTouchMove={handleGalleryTouchMove}
-                      className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar w-full aspect-[4/3] sm:aspect-[16/9] sm:max-h-[460px] max-h-[380px]"
-                      style={{ WebkitOverflowScrolling: "touch" }}
+                      className="flex overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory no-scrollbar w-full h-[270px] sm:h-[400px] md:h-[460px]"
                     >
                       {filteredMedia.map((m, i) => {
-                        const fullIndex = media.findIndex((item) =>
-                          item.id ? item.id === m.id : item.url === m.url
-                        );
-                        const targetLightboxIdx = fullIndex !== -1 ? fullIndex : i;
+                        const targetLightboxIdx = i;
                         return (
                           <div
                             key={m.id || i}
@@ -3519,7 +3604,7 @@ export default function PublicAccommodationView() {
                               if (galleryHasSwiped.current) return;
                               openLightboxAt(targetLightboxIdx);
                             }}
-                            className="w-full min-w-full shrink-0 snap-center h-full relative overflow-hidden bg-slate-950 flex items-center justify-center cursor-pointer select-none"
+                            className="w-full min-w-full shrink-0 snap-center snap-always h-full relative overflow-hidden bg-slate-950 flex items-center justify-center cursor-pointer select-none"
                           >
                             <img
                               src={getImageUrlStr(m.url)}
@@ -3710,9 +3795,9 @@ export default function PublicAccommodationView() {
               </div>
             )}
 
-            {/* 3. STRUCTURED KEY PROPERTY SPECIFICATIONS (Balanced, Aligned 4-Card Grid) */}
+            {/* 3. STRUCTURED KEY PROPERTY SPECIFICATIONS */}
             <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className={`grid grid-cols-2 ${isPg ? "lg:grid-cols-4" : "sm:grid-cols-3"} gap-3 sm:gap-4`}>
                 {/* Card 1: Setup & Type */}
                 <div className="bg-surface border border-cardBorder rounded-2xl p-3.5 flex flex-col shadow-2xs hover:border-[#5B4EE4]/30 hover:shadow-sm transition-all group">
                   <div className="flex items-center justify-between gap-2 mb-2">
@@ -3761,18 +3846,15 @@ export default function PublicAccommodationView() {
                   </div>
                 </div>
 
-                {/* Card 3: Dining & Food */}
+                {/* Card 3: Dining & Food (PG Only) */}
+                {isPg && (
                 <div className="bg-surface border border-cardBorder rounded-2xl p-3.5 flex flex-col shadow-2xs hover:border-[#5B4EE4]/30 hover:shadow-sm transition-all group">
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-2xs border ${rawAmenities?.food_included
                       ? "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-500/20 dark:border-emerald-500/30"
-                      : listing.food_optional
-                        ? "bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300 border-amber-500/20 dark:border-amber-500/30"
-                        : "bg-slate-500/10 text-slate-600 dark:bg-zinc-700/30 dark:text-zinc-400 border-slate-500/20 dark:border-zinc-700"
+                      : "bg-slate-500/10 text-slate-600 dark:bg-zinc-700/30 dark:text-zinc-400 border-slate-500/20 dark:border-zinc-700"
                       }`}>
                       {rawAmenities?.food_included ? (
-                        <Utensils size={16} />
-                      ) : listing.food_optional ? (
                         <Utensils size={16} />
                       ) : (
                         <UtensilsCrossed size={16} />
@@ -3786,19 +3868,41 @@ export default function PublicAccommodationView() {
                     <span className="text-base sm:text-lg font-black text-primaryText leading-snug truncate block">
                       {rawAmenities?.food_included
                         ? "With Food"
-                        : listing.food_optional
-                          ? "Food Optional"
-                          : "Without Food"}
+                        : "Without Food"}
                     </span>
                   </div>
                   <div className="mt-2 pt-2 border-t border-cardBorder/60">
-                    <span className="text-xs font-semibold text-secondaryText truncate block" title={listing.food_preference_rule ? formatKeyName(listing.food_preference_rule) : (rawAmenities?.food_included ? "Daily meals included" : "Self-cooking facility")}>
-                      {listing.food_preference_rule
+                    <span
+                      className="text-xs font-semibold text-secondaryText truncate block"
+                      title={
+                        listing.food_preference_rule === "pure_veg_only"
+                          ? "Pure Veg"
+                          : listing.food_preference_rule === "veg_and_nonveg"
+                          ? "Veg & Non-Veg"
+                          : listing.food_preference_rule === "jain_preferred"
+                          ? "Jain & Veg"
+                          : listing.food_preference_rule
+                          ? formatKeyName(listing.food_preference_rule)
+                          : rawAmenities?.food_included
+                          ? "Daily meals included"
+                          : "Self-cooking facility"
+                      }
+                    >
+                      {listing.food_preference_rule === "pure_veg_only"
+                        ? "Pure Veg"
+                        : listing.food_preference_rule === "veg_and_nonveg"
+                        ? "Veg & Non-Veg"
+                        : listing.food_preference_rule === "jain_preferred"
+                        ? "Jain & Veg"
+                        : listing.food_preference_rule
                         ? formatKeyName(listing.food_preference_rule)
-                        : (rawAmenities?.food_included ? "Daily meals included" : "Self-cooking facility")}
+                        : rawAmenities?.food_included
+                        ? "Daily meals included"
+                        : "Self-cooking facility"}
                     </span>
                   </div>
                 </div>
+                )}
 
                 {/* Card 4: Notice & Deposit */}
                 <div className="bg-surface border border-cardBorder rounded-2xl p-3.5 flex flex-col shadow-2xs hover:border-[#5B4EE4]/30 hover:shadow-sm transition-all group">
@@ -4076,7 +4180,9 @@ export default function PublicAccommodationView() {
             </div>
             <hr className="lg:hidden border-cardBorder" />
 
-            {/* 7. Rules & Utilities Block */}
+            {/* 7. Rules & Utilities Block (PG Only) */}
+            {isPg && (
+            <>
             <div className="bg-indigo-500/5 p-5 sm:p-6 rounded-3xl border border-indigo-500/20 shadow-sm">
               <h2 className="text-sm font-black text-indigo-600 dark:text-indigo-400 mb-4 uppercase tracking-wider flex items-center gap-2">
                 <ShieldAlert size={18} /> Rules & Utilities
@@ -4086,14 +4192,10 @@ export default function PublicAccommodationView() {
                   <div
                     className={`p-2.5 rounded-xl shrink-0 ${rawAmenities?.food_included
                       ? "bg-emerald-500/10 text-emerald-600"
-                      : listing.food_optional
-                        ? "bg-amber-500/10 text-amber-600"
-                        : "bg-zinc-500/10 text-zinc-500"
+                      : "bg-zinc-500/10 text-zinc-500"
                       }`}
                   >
                     {rawAmenities?.food_included ? (
-                      <Utensils size={18} />
-                    ) : listing.food_optional ? (
                       <Utensils size={18} />
                     ) : (
                       <UtensilsCrossed size={18} />
@@ -4106,9 +4208,7 @@ export default function PublicAccommodationView() {
                     <span className="text-xs sm:text-sm font-black text-primaryText leading-snug break-words">
                       {rawAmenities?.food_included
                         ? "With Food (Included)"
-                        : listing.food_optional
-                          ? "Food Optional (Extra)"
-                          : "Without Food"}
+                        : "Without Food"}
                     </span>
                   </div>
                 </div>
@@ -4120,10 +4220,17 @@ export default function PublicAccommodationView() {
                     <span className="text-[10px] sm:text-[11px] font-bold text-secondaryText uppercase tracking-wider mb-0.5">
                       Food Rule
                     </span>
-                    <span className="text-xs sm:text-sm font-black text-primaryText leading-snug break-words capitalize">
-                      {(
-                        listing.food_preference_rule || "Not Specified"
-                      ).replace(/_/g, " ")}
+                    <span className="text-xs sm:text-sm font-black text-primaryText leading-snug break-words">
+                      {listing.food_preference_rule === "pure_veg_only"
+                        ? "Pure Veg"
+                        : listing.food_preference_rule === "veg_and_nonveg"
+                        ? "Veg & Non-Veg"
+                        : listing.food_preference_rule === "jain_preferred"
+                        ? "Jain & Veg"
+                        : (listing.food_preference_rule || "Not Specified").replace(
+                            /_/g,
+                            " "
+                          )}
                     </span>
                   </div>
                 </div>
@@ -4171,6 +4278,8 @@ export default function PublicAccommodationView() {
             </div>
 
             <hr className="border-cardBorder" />
+            </>
+            )}
 
             {/* 8. Description */}
             <div className="flex flex-col gap-3">

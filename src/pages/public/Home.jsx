@@ -390,7 +390,6 @@ const CityAreaSelector = ({
 const foodFacilityOptions = [
   { value: "all", label: "Food Options" },
   { value: "with_food", label: "With Food (Included)" },
-  { value: "food_optional", label: "Optional (Add-on)" },
   { value: "without_food", label: "Without Food" },
 ];
 
@@ -679,7 +678,7 @@ const defaultFilters = {
   badges: [],
   showOnlyFlatmates: false,
   flatType: "all",
-  foodIncluded: "all", // "all", "with_food", "without_food", "food_optional"
+  foodIncluded: "all", // "all", "with_food", "without_food"
   foodRule: "all",
   sharing: "all",
   bhk: "all",
@@ -1404,6 +1403,7 @@ export default function Home() {
 
   // Height-aware millimeter-accurate scroll restoration when returning from a listing or another tab
   useLayoutEffect(() => {
+    if (location.state?.preserveHomeScroll) return;
     const targetY = savedContext?.scrollY ?? getSavedScroll(location.pathname + location.search);
     if (typeof targetY === "number" && targetY > 0) {
       restoreScrollForRoute(location.pathname + location.search, targetY);
@@ -1794,11 +1794,9 @@ export default function Home() {
                 ? item.listing_amenities[0]
                 : item.listing_amenities;
               const hasFood = am?.food_included === true;
-              const isOptional = item.food_optional === true;
 
               if (debouncedFilters.foodIncluded === "with_food") return hasFood;
-              if (debouncedFilters.foodIncluded === "without_food") return !hasFood && !isOptional;
-              if (debouncedFilters.foodIncluded === "food_optional") return isOptional;
+              if (debouncedFilters.foodIncluded === "without_food") return !hasFood;
               return true;
             });
           }
@@ -1939,9 +1937,9 @@ export default function Home() {
       sessionStorage.removeItem(BROWSE_CONTEXT_KEY);
     } catch (e) {}
     if (activeTab === tabId) {
-      setSearchParams({}, { replace: true });
+      setSearchParams({}, { replace: true, state: { preserveHomeScroll: true } });
     } else {
-      setSearchParams({ tab: tabId }, { replace: true });
+      setSearchParams({ tab: tabId }, { replace: true, state: { preserveHomeScroll: true } });
     }
     setFilters(defaultFilters);
     setDebouncedFilters(defaultFilters);
@@ -2482,9 +2480,7 @@ export default function Home() {
                       (Array.isArray(item.listing_amenities) &&
                         item.listing_amenities[0]?.food_included)
                       ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                      : item.food_optional
-                        ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
-                        : "bg-purple-500/10 text-purple-600 border-purple-500/20"
+                      : "bg-purple-500/10 text-purple-600 border-purple-500/20"
                       }`}
                   >
                     {item.listing_amenities?.food_included ||
@@ -2492,10 +2488,6 @@ export default function Home() {
                         item.listing_amenities[0]?.food_included) ? (
                       <>
                         <Utensils size={10} /> With Food
-                      </>
-                    ) : item.food_optional ? (
-                      <>
-                        <Utensils size={10} /> Food Opt.
                       </>
                     ) : (
                       <>
@@ -3683,7 +3675,7 @@ export default function Home() {
 
 
       {/* FEED CONTENT */}
-      <div className="max-w-[1440px] mx-auto px-4 lg:px-8 py-2 w-full flex-grow">
+      <div className="max-w-[1440px] mx-auto px-4 lg:px-8 py-2 w-full flex-grow min-h-[65vh]">
         {loading ? (
           activeTab === "mixed" ? (
             <HomeMixedFeedSkeleton />

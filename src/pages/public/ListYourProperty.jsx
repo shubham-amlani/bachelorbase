@@ -149,6 +149,8 @@ export default function ListYourProperty() {
             ? "Fee"
             : formData.propertyType === "event"
             ? "Ticket"
+            : formData.propertyType === "tiffin"
+            ? "Plan Price"
             : "Rent";
         finalLocation += ` • ${prefix}: ${formData.expectedRent.trim()}`;
       }
@@ -250,7 +252,7 @@ export default function ListYourProperty() {
           name: "Your Name / Center Representative",
           title: "Institute, Coaching or Library Name (Optional)",
           rent: "Course / Coaching Fee Info (Optional)",
-          location: "Campus Locality & City (Optional)",
+          location: "e.g. Navrangpura, Ahmedabad",
         };
       case "event":
         return {
@@ -263,7 +265,7 @@ export default function ListYourProperty() {
         return {
           name: "Your Name (Current Tenant / Flatmate)",
           title: "Apartment & BHK (e.g. 2BHK Master Bed in Shivalik)",
-          rent: "Expected Room Share (e.g. ₹6,500/mo)",
+          rent: "e.g. ₹40000/mo",
           location: "e.g. Navrangpura",
         };
       case "flat":
@@ -271,21 +273,21 @@ export default function ListYourProperty() {
           name: "Owner / Landlord Name",
           title: "Apartment / Society (e.g. Orchid Harmony)",
           rent: "Expected Monthly Rent (e.g. ₹22,000/mo)",
-          location: "e.g. Navrangpura",
+          location: "e.g. Navrangpura, Ahmedabad",
         };
       case "tiffin":
         return {
           name: "Owner / Kitchen Manager Name",
           title: "Tiffin Service Name (e.g. Annapurna Kitchen)",
           rent: "Starting Plan Price (e.g. ₹3,000/mo)",
-          location: "e.g. Navrangpura",
+          location: "e.g. Navrangpura, Ahmedabad",
         };
       default:
         return {
           name: "Owner / Property Manager Name",
           title: "PG / Hostel Name (e.g. Royal Boys PG)",
           rent: "Starting Rent per Bed (e.g. ₹7,500/mo)",
-          location: "e.g. Navrangpura",
+          location: "e.g. Navrangpura, Ahmedabad",
         };
     }
   }, [formData.propertyType]);
@@ -426,9 +428,6 @@ export default function ListYourProperty() {
                             <Users size={13} className="text-[#5B4EE4]" />
                             <span>People currently living in this flat</span>
                           </label>
-                          <span className="text-[10px] text-secondaryText font-medium">
-                            Required for flatmates
-                          </span>
                         </div>
 
                         <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
@@ -589,7 +588,7 @@ export default function ListYourProperty() {
                             {formData.propertyType === "offer"
                               ? "Store / City Location"
                               : formData.propertyType === "institute"
-                              ? "Campus Locality & City"
+                              ? "Locality & City"
                               : formData.propertyType === "event"
                               ? "Venue / Destination"
                               : "Locality & City"}
@@ -617,7 +616,7 @@ export default function ListYourProperty() {
                             }
                             value={formData.location}
                             onChange={handleChange}
-                            placeholder={formPlaceholders.location || "e.g. Navrangpura"}
+                            placeholder={formPlaceholders.location || "e.g. Navrangpura, Ahmedabad"}
                             className="w-full bg-mainBg rounded-xl sm:rounded-2xl pl-10 pr-3.5 py-3 text-xs sm:text-sm font-medium text-primaryText outline-none focus:ring-2 focus:ring-[#5B4EE4]/30 transition-all placeholder:text-tertiaryText"
                           />
                         </div>
@@ -631,7 +630,9 @@ export default function ListYourProperty() {
                             ? "Course / Coaching Fee (Optional)"
                             : formData.propertyType === "event"
                             ? "Ticket / Pass Price (Optional)"
-                            : "Rent / Price (Optional)"}
+                            : formData.propertyType === "tiffin"
+                            ? "Starting Plan Price (Optional)"
+                            : "Total Rent (Optional)"}
                         </label>
                         <input
                           type="text"
